@@ -294,6 +294,160 @@ export function build({ grade, lod }) {
   // Wood-clad chimney on the north slope of the east wing.
   brick(11.94, 2.39, 13.01, 3.55, 79.7, 84.54, wood);
   brick(11.81, 2.29, 13.13, 3.67, 84.55, 84.99, metal);
+  // Keep private access in the distance model, independent of house detailing.
+  start("Driveway");
+  // NAIP m_3912055_nw_10_060_20240812. Sections [north, west E, east E].
+  // The east edge under roof shadow follows the door plane with a small
+  // overlap into the foundation. The shadowed northern return follows the
+  // continuous low-gradient strip of LiDAR returns to about E1612.
+  const wall = (n) => E + (-6.5 - (n - N) * S) / C;
+  const sections = [
+    [1031.21, 1603.5, 1610.6], // beneath the higher court surface
+    [1034.5, 1603.9, 1610.4],
+    [1036.5, 1604.6, 1609.9],
+    [1038.4, 1604.4, 1609.5],
+    [1041.5, 1603.9, 1608.6],
+    [1044.5, 1603.3, 1608.3],
+    [1046.5, 1602.9, 1608.6],
+    [1047.4, 1602.7, 1609.1],
+    [1048, 1602.6, 1610.2],
+    [1048.4, 1602.5, 1611.7],
+    [1048.65, 1602.45, 1612.5],
+    [1049.4, 1602.3, wall(1049.4)],
+    [1052, 1602.1, wall(1052)],
+    [1054.5, 1602.4, wall(1054.5)],
+    [1056.6, 1603.2, wall(1056.6)],
+    [1058, 1603.9, wall(1058)],
+    [1059.1, 1604.6, wall(1059.1)],
+    [1060.2, 1605.1, 1613.2],
+    [1061.4, 1605.9, 1612.8],
+    [1062.7, 1606.6, 1612.7],
+    [1064, 1607.9, 1612.4],
+    [1064.5, 1608.6, 1612.2],
+    [1065, 1609.3, 1611.7],
+    [1065.3, 1610.2, 1611.1],
+  ];
+  const positions = [],
+    colors = [],
+    indices = [];
+  const cols = [16, 10, 6, 6][lod],
+    spacing = [0.36, 0.6, 1, 1.8][lod];
+  const mix = T.MathUtils.lerp;
+  let seed = 155;
+  for (let i = 1; i < sections.length; i++) {
+    const a = sections[i - 1],
+      b = sections[i];
+    const rows = Math.ceil(
+      Math.max(b[0] - a[0], Math.abs(b[2] - a[2])) / spacing,
+    );
+    for (let j = i === 1 ? 0 : 1; j <= rows; j++) {
+      const [n, left, right] = a.map((v, k) => mix(v, b[k], j / rows));
+      // Pale shoulder against the cut slope, much thinner on the lawn side.
+      // Color and wear are estimates. No raised curb is established.
+      const west = 0.45 + 0.1 * Math.sin(n * 1.8);
+      // Retain the terrain break beside the back steps at coarse levels.
+      const east = Math.max(0.18, right - 1612.5);
+      for (let k = 0; k <= cols; k++) {
+        const e =
+          k === 0
+            ? left
+            : k === cols
+              ? right
+              : mix(left + west, right - east, (k - 1) / (cols - 2));
+        const [x, y] = local(e, n);
+        const color = new T.Color(0x70706e);
+        if (k === 0) color.setHex(0xb6a993);
+        else if (k === cols && n < 1048.5) color.setHex(0x958c7e);
+        seed = (seed * 16807) % 2147483647;
+        color.multiplyScalar(0.935 + (seed / 2147483647) * 0.13);
+        const idx = positions.length / 3;
+        positions.push(x, grade(e, n) + 0.055, -y);
+        colors.push(color.r, color.g, color.b);
+        if (idx > cols && k > 0) {
+          const prev = idx - cols - 1;
+          indices.push(prev - 1, prev, idx, prev - 1, idx, idx - 1);
+        }
+      }
+    }
+  }
+  const asphalt = new T.BufferGeometry();
+  asphalt.setIndex(indices);
+  asphalt.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  asphalt.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  asphalt.computeVertexNormals();
+  layer.add(
+    new T.Mesh(
+      asphalt,
+      new T.MeshStandardMaterial({
+        vertexColors: true,
+        side: T.DoubleSide,
+      }),
+    ),
+  );
+
+  // Distinct stone walk between the court and entry steps.
+  function ribbon(nodes, color, offset) {
+    const curve = new T.CatmullRomCurve3(
+      nodes.map(([x, y, w]) => new T.Vector3(...local(x, y), w)),
+    );
+    const steps = detail ? 32 : lod === 2 ? 17 : 10,
+      across = detail ? 4 : 2;
+    let prev = [];
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps,
+        p = curve.getPoint(u),
+        d = curve.getTangent(u);
+      const norm = Math.hypot(d.x, d.y);
+      const row = [];
+      for (let j = 0; j <= across; j++) {
+        const f = ((j / across - 0.5) * p.z) / norm,
+          x = p.x - f * d.y,
+          y = p.y + f * d.x;
+        row.push([x, y, ground(x, y) + offset]);
+        if (i && j) face([prev[j - 1], prev[j], row[j], row[j - 1]], color);
+      }
+      prev = row;
+    }
+  }
+  ribbon(
+    [
+      [1616.3, 1032.64, 1.34],
+      [1619.45, 1036.74, 1.37],
+      [1622.6, 1041, 1.39],
+      [1625.86, 1045.96, 1.47],
+    ],
+    0xb5aa94,
+    0.073,
+  );
+  start("Frontage");
+  // Porch slabs, stone bases, two wide risers to the path.
+  brick(-7.94, -6.83, 7.8, -4.52, 75.88, 77.07, stone);
+  brick(3.49, -8.11, 7.83, -6.8, 75.19, 77.06, stone);
+  brick(4.15, -8.44, 7.24, -8.07, 75.6, 76.88, stone);
+  brick(4.15, -8.78, 7.24, -8.42, 75.67, 76.68, stone);
+  if (detail) {
+    brick(-7.96, -6.88, 7.85, -4.5, 76.97, 77.09, 0xaea18e);
+    brick(3.43, -8.15, 7.87, -6.82, 76.97, 77.08, 0xafa08c);
+    for (const [x, y, len] of [
+      [-7.75, -6.85, 11.19],
+      [3.5, -8.12, 4.32],
+    ]) {
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < len - 0.15; j += 0.57) {
+          const w = Math.min(0.55, len - j);
+          box(
+            x + j + w / 2,
+            y,
+            76.86 - i * 0.2,
+            w,
+            0.06,
+            0.18,
+            [0x948573, 0x807365, 0xa48d7a][(i + Math.round(j / 0.57)) % 3],
+          );
+        }
+      }
+    }
+  }
   if (lod === 3) return lot;
   start("Joinery");
   if (detail) {
@@ -450,82 +604,5 @@ export function build({ grade, lod }) {
   post(-7.71, 3.76, 76.22, 80.02, 0.16);
   stairs(-12.03, 3.11, -7.79, 1.37, ground(-12.03, 3.1) + 0.02, 80.2, 18);
   stairs(-5.11, 7.1, -2.5, 1.51, ground(-5.11, 7.1), 77.21, 9);
-  start("Frontage");
-  // Porch slabs, stone bases, two wide risers to the path.
-  brick(-7.94, -6.83, 7.8, -4.52, 75.88, 77.07, stone);
-  brick(3.49, -8.11, 7.83, -6.8, 75.19, 77.06, stone);
-  brick(4.15, -8.44, 7.24, -8.07, 75.6, 76.88, stone);
-  brick(4.15, -8.78, 7.24, -8.42, 75.67, 76.68, stone);
-  if (detail) {
-    brick(-7.96, -6.88, 7.85, -4.5, 76.97, 77.09, 0xaea18e);
-    brick(3.43, -8.15, 7.87, -6.82, 76.97, 77.08, 0xafa08c);
-    for (const [x, y, len] of [
-      [-7.75, -6.85, 11.19],
-      [3.5, -8.12, 4.32],
-    ]) {
-      for (let i = 0; i < 3; i++) {
-        for (let j = 0; j < len - 0.15; j += 0.57) {
-          const w = Math.min(0.55, len - j);
-          box(
-            x + j + w / 2,
-            y,
-            76.86 - i * 0.2,
-            w,
-            0.06,
-            0.18,
-            [0x948573, 0x807365, 0xa48d7a][(i + Math.round(j / 0.57)) % 3],
-          );
-        }
-      }
-    }
-  }
-  // Controlled ribbons sampled on the rendered terrain. Keep the drive and
-  // stone walk inside the observed apron edges where they meet the court.
-  function ribbon(nodes, color, offset) {
-    const curve = new T.CatmullRomCurve3(
-      nodes.map(([x, y, w]) => new T.Vector3(...local(x, y), w)),
-    );
-    const steps = detail ? 44 : 17,
-      across = detail ? 9 : 4;
-    let prev = [];
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps,
-        p = curve.getPoint(u),
-        d = curve.getTangent(u);
-      const norm = Math.hypot(d.x, d.y);
-      const row = [];
-      for (let j = 0; j <= across; j++) {
-        const f = ((j / across - 0.5) * p.z) / norm,
-          x = p.x - f * d.y,
-          y = p.y + f * d.x;
-        row.push([x, y, ground(x, y) + offset]);
-        if (i && j) face([prev[j - 1], prev[j], row[j], row[j - 1]], color);
-      }
-      prev = row;
-    }
-  }
-  ribbon(
-    [
-      [1606.5, 1031.21, 4.75],
-      [1606.1, 1036, 4.12],
-      [1605, 1043, 4.4],
-      [1605.3, 1048.3, 5.46],
-      [1607.92, 1052.53, 7.2],
-      [1610.84, 1053.37, 7.7],
-      [1613.7, 1053.4, 7.03],
-    ],
-    0x534f4d,
-    0.066,
-  );
-  ribbon(
-    [
-      [1616.3, 1032.64, 1.34],
-      [1619.45, 1036.74, 1.37],
-      [1622.6, 1041, 1.39],
-      [1625.86, 1045.96, 1.47],
-    ],
-    0xb5aa94,
-    0.073,
-  );
   return lot;
 }

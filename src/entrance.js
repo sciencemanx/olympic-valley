@@ -1,9 +1,8 @@
 import * as T from "three";
 
-// Surveyed crest heights and frame axes from dossiers/streets/entrance.json.
-// An axis is undirected. Orient the decorated local +Z face toward the highway.
-// The individual badges and figures are illustrative. Their designs, member
-// sections, sign proportions and the unobserved backs are estimates.
+// Reviewed axes and crests from dossiers/streets/entrance.json. Transient
+// flags, traffic and changing displays are outside this study.
+// See reviews/entrance-photo.md for the dated panel layout and section fit.
 export function entrance(terrain) {
   const group = new T.Group();
   group.name = "Olympic Valley Road entrance";
@@ -14,249 +13,691 @@ export function entrance(terrain) {
   return group;
 }
 
+const V = T.Vector3,
+  ivory = 0xf4f3ea,
+  edge = 0xcdcfc7;
+const yAxis = new V(0, 1, 0);
 function tower(terrain, north, e, n, base, crest, axis) {
   const root = new T.Group();
   root.name = north ? "North emblem tower" : "South sports tower";
   root.rotation.y = T.MathUtils.degToRad(axis);
   root.position.set(e, base, -n);
-
-  // Batch stonework, structural members and sign trays by primitive.
-  const boxes = [],
-    rings = [],
-    material = new T.MeshStandardMaterial({
-      roughness: 0.77,
-    });
-  function batch(shape, records) {
-    const mesh = new T.InstancedMesh(shape, material, records.length);
-    records.forEach(([x, y, z, w, h, d, color], i) => {
-      mesh.setMatrixAt(
-        i,
-        new T.Matrix4().makeScale(w, h, d).setPosition(x, y, z),
-      );
-      mesh.setColorAt(i, new T.Color(color));
-    });
-    mesh.castShadow = mesh.receiveShadow = true;
-    root.add(mesh);
-  }
-  const stone = [0x918171, 0xc7b49d, 0xa39380, 0x847e74, 0xb2a192];
-  const white = 0xf3f2e7,
-    edge = 0xc8c7bd;
-  const a = root.rotation.y,
-    c = Math.cos(a),
-    s = Math.sin(a);
-  const low = Math.min(
-    ...[-4.5, 0, 4.5].flatMap((x) =>
-      [-1, 1].map(
-        (z) => terrain.grade(e + x * c + z * s, n + x * s - z * c) - base,
-      ),
-    ),
-  );
-  const courses = Math.max(5, Math.ceil((1.38 - low) / 0.31) + 1);
-  boxes.push([
-    0,
-    1.38 - courses * 0.155,
-    0,
-    8.82,
-    courses * 0.31,
-    1.85,
-    0x736d62,
-  ]);
-  for (let j = 0; j < courses; j++) {
-    let x = -4.45;
-    for (let i = 0; x < 4.45; i++) {
-      const k = (j * 7 + i * 13 + i * j) % 5;
-      let size = 0.63 + k * 0.142;
-      if (x + size > 4.08) size = 4.45 - x;
-      boxes.push([
-        x + size / 2,
-        1.225 - j * 0.31,
-        0,
-        size - 0.018,
-        0.295,
-        1.89 + k * 0.03,
-        stone[k],
+  const c = Math.cos(root.rotation.y),
+    s = Math.sin(root.rotation.y);
+  const floor = (x, z) =>
+    terrain.grade(e + x * c + z * s, n + x * s - z * c) - base;
+  const batches = new Map();
+  function part(shape, x, y, z, w, h, d, color, angle = 0) {
+    if (!batches.has(shape)) batches.set(shape, []);
+    const q =
+      typeof angle === "number"
+        ? new T.Quaternion().setFromAxisAngle(yAxis, angle)
+        : angle;
+    batches
+      .get(shape)
+      .push([
+        new T.Matrix4().compose(new V(x, y, z), q, new V(w, h, d)),
+        new T.Color(color),
       ]);
-      x += size;
-    }
   }
-  boxes.push([0, 1.47, 0, 9.04, 0.18, 2.08, 0xc9c1ac]);
-
-  const top = crest - base - 3.91,
-    step = (top - 1.88) / 7;
-  for (let i = -2; i <= 2; i++) {
-    const outer = Math.abs(i) === 2;
-    boxes.push([
-      i * 2.08,
-      (top + 1.55) / 2,
-      0,
-      outer ? 0.22 : 0.135,
-      top - 1.55,
-      outer ? 0.46 : 0.32,
-      white,
-    ]);
-    boxes.push([i * 2.08, 1.665, 0, 0.38, 0.21, 0.61, edge]);
-  }
-  for (let row = 0; row <= 7; row++) {
-    boxes.push([
-      0,
-      top - row * step,
-      0,
-      8.52,
-      row === 0 || row === 7 ? 0.18 : 0.125,
-      0.35,
-      white,
-    ]);
-  }
-  // Ring crest. Stagger the planes slightly for the crossings.
-  const Y = crest - base - 1.3;
-  for (const [x, offset, color] of [
-    [-2.78, 0, 0x009ade],
-    [0, 0, 0x202129],
-    [2.78, 0, 0xf43541],
-    [-1.39, 1.2, 0xffc113],
-    [1.39, 1.2, 0x16ae62],
-  ]) {
-    rings.push([x, Y - offset, offset ? 0.075 : -0.075, 1, 1, 1, color]);
-    boxes.push([
-      x,
-      (top + Y - offset - 1.21) / 2,
-      offset ? 0.075 : -0.075,
-      0.09,
-      Y - offset - 1.21 - top,
-      0.1,
-      edge,
-    ]);
+  const block = (...args) => part("frame", ...args);
+  function strut(p, q, w, color = ivory) {
+    const from = new V(...p),
+      to = new V(...q);
+    const m = from.clone().lerp(to, 0.5);
+    const rot = new T.Quaternion().setFromUnitVectors(
+      yAxis,
+      to.clone().sub(from).normalize(),
+    );
+    block(m.x, m.y, m.z, w, to.distanceTo(from), w, color, rot);
   }
 
-  const canvas = document.createElement("canvas");
-  canvas.width = 768;
-  canvas.height = 1344;
-  const ctx = canvas.getContext("2d");
-  const vertices = [],
-    uv = [];
-  function plaque(col, row, span, w, h, fill, paint) {
-    const x = (col + span / 2 - 2) * 2.08,
-      y = top - (row + 0.5) * step;
-    if (span === 1) boxes.push([x, y, 0.02, 0.08, step, 0.1, edge]);
-    boxes.push([x, y, 0.13, w + 0.052, h + 0.052, 0.18, edge]);
-    // Separate opaque quads leave daylight between panels and rails.
-    for (const [i, j] of [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 0],
-      [1, 1],
-      [0, 1],
-    ]) {
-      vertices.push(x + (i - 0.5) * w, y + (j - 0.5) * h, 0.226);
-      uv.push(
-        (col + 0.02 + i * (span - 0.04)) / 4,
-        1 - (row + 0.98 - j * 0.96) / 7,
+  // A reverse bow in plan. Fit to the repeated narrow horizontal returns,
+  // keeping the original center, axis, and the independent crest height.
+  const top = north ? 16.24 : 16.06,
+    step = north ? 1.825 : 1.84;
+  const bow = (x) => (north ? -0.69 : -0.61) + 0.087 * x * x;
+  const posts = [-3.26, -1.69, 0, 1.69, 3.26];
+  const low = top - 8 * step;
+  for (const x of posts) {
+    const z = bow(x);
+    block(x, (top + low) / 2, z, 0.116, top - low + 0.07, 0.15, ivory);
+    block(x, low + 0.031, z, 0.215, 0.112, 0.253, edge);
+  }
+  const atlas = faces(root);
+  for (let i = 0; i < 4; i++) {
+    const a = posts[i],
+      b = posts[i + 1],
+      x = (a + b) / 2,
+      z = (bow(a) + bow(b)) / 2;
+    const angle = -Math.atan2(bow(b) - bow(a), b - a),
+      pitch = Math.hypot(b - a, bow(b) - bow(a));
+    const at = (u, h, d = 0) => [
+      x + u * Math.cos(angle) + d * Math.sin(angle),
+      h,
+      z - u * Math.sin(angle) + d * Math.cos(angle),
+    ];
+    for (let r = 0; r <= 8; r++) {
+      const y = top - step * r;
+      block(x, y, z, pitch, 0.093, 0.129, ivory, angle);
+      if (!(north ? [0, 1, 3, 4, 5] : [0, 1, 3]).includes(r)) continue;
+      const id = 4 * r + i;
+      const silhouette = north ? badges[id] : "square";
+      const w = !north ? 1.12 : silhouette === "disc" ? 1.09 : 0.94;
+      const h = !north ? 1.12 : silhouette === "disc" ? 1.09 : 1.13;
+      const cy = y - step / 2;
+      // Four diagonal corner ties suspend each panel in the open bays.
+      for (const du of [-1, 1])
+        for (const dv of [-1, 1]) {
+          strut(
+            at((du * pitch) / 2, cy + (dv * step) / 2),
+            at(du * w * 0.3, cy + dv * h * 0.3, 0.016),
+            0.039,
+          );
+        }
+      const p = at(0, cy, 0.065);
+      const mount =
+        silhouette === "disc"
+          ? new T.Quaternion().setFromEuler(
+              new T.Euler(Math.PI / 2, angle, 0, "YXZ"),
+            )
+          : angle;
+      if (silhouette === "disc") part("disc", ...p, w, 0.072, h, edge, mount);
+      else if (silhouette === "shield")
+        part("shield", ...p, w, h, 0.072, edge, mount);
+      else block(...p, w, h, 0.072, edge, angle);
+      atlas.paint(at(0, cy, 0.114), angle, w, h, i, r, 1, silhouette, (g) =>
+        north ? emblem(g, id) : pictogram(g, id),
       );
     }
-    ctx.save();
-    ctx.translate(col * 192, row * 192);
-    ctx.fillStyle = fill;
-    ctx.fillRect(0, 0, span * 192, 192);
-    ctx.translate(span * 96, 96);
-    paint(ctx);
-    ctx.restore();
   }
-  for (let row = 0; row < (north ? 7 : 5); row++) {
-    if (!north && ![0, 1, 3].includes(row)) continue;
-    for (let col = 0; col < 4; col++) {
-      const id = row * 4 + col;
-      if (north)
-        plaque(col, row, 1, 1.53, 1.53, "#f6f3de", (g) => emblem(g, id));
-      else plaque(col, row, 1, 1.73, 1.73, "#1168a5", (g) => sport(g, id));
-    }
+
+  // Two thin bearing posts, a wider crest, and open air over the middle bays.
+  const radius = 1.145,
+    tube = 0.053,
+    high = crest - base - radius - tube;
+  const front = north ? 0.22 : 0.32;
+  for (const [x, drop, color] of [
+    [-3.16, 0, 0x199cdc],
+    [0, 0, 0x282729],
+    [3.16, 0, 0xe14148],
+    [-1.58, 1.38, 0xf5b63d],
+    [1.58, 1.38, 0x18965e],
+  ]) {
+    part("crest", x, high - drop, front + (drop ? 0.094 : 0), 1, 1, 1, color);
+    if (Math.abs(x) > 3)
+      strut(
+        [Math.sign(x) * 3.26, top, bow(3.26)],
+        [x, high - radius, front],
+        0.087,
+      );
   }
-  if (north) {
-    // A low blue fascia on the masonry. Lettering remains unresolved.
-    boxes.push(
-      [0, 1.02, 1.048, 6.75, 0.89, 0.1, edge],
-      [0, 1.02, 1.11, 6.63, 0.78, 0.05, 0x135693],
+
+  // A translucent mesh-like lower screen, with a small motif over its rails.
+  // The fine inscription in the screen is unresolved.
+  const screenTop = top - 6 * step;
+  const glass = new T.Mesh(
+    new T.PlaneGeometry(6.47, screenTop - low),
+    new T.MeshStandardMaterial({
+      color: 0xc2c5c3,
+      transparent: true,
+      opacity: 0.52,
+      roughness: 0.58,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+  );
+  glass.position.set(0, (screenTop + low) / 2, 0.539);
+  glass.name = "Lower screen";
+  root.add(glass);
+  for (let j = 0; j <= 3; j++)
+    block(0, low + ((screenTop - low) * j) / 3, 0.49, 6.55, 0.056, 0.091, edge);
+  for (const x of [-3.23, 3.23])
+    block(x, (screenTop + low) / 2, 0.38, 0.086, screenTop - low, 0.34, ivory);
+  for (const [x, h] of [
+    [-0.61, 0],
+    [0, 0],
+    [0.61, 0],
+    [-0.305, -0.27],
+    [0.305, -0.27],
+  ])
+    part(
+      "crest",
+      x,
+      screenTop - 0.55 + h,
+      0.575,
+      0.207,
+      0.207,
+      0.207,
+      0x785539,
     );
-  } else {
-    plaque(0, 5, 4, 8.18, step - 0.15, "#252c32", (g) => {
-      g.fillStyle = "#faf8ec";
-      g.font = "bold 82px sans-serif";
+  if (!north) {
+    const y = top - step * 5.5;
+    block(0, y, 0.515, 6.61, step, 0.32, edge);
+    atlas.paint(
+      [0, y, 0.688],
+      0,
+      6.36,
+      step - 0.23,
+      0,
+      5,
+      4,
+      "square",
+      wordmark,
+    );
+  }
+  const foundation = terrace(north, low, floor, part, strut);
+  atlas.paint(
+    [0, low - 0.33, foundation],
+    0,
+    10.12,
+    0.69,
+    0,
+    6,
+    4,
+    "square",
+    (g) => {
+      g.fillStyle = "#855643";
+      g.fillRect(-384, -96, 768, 192);
       g.textAlign = "center";
       g.textBaseline = "middle";
-      g.fillText("PALISADES TAHOE", 0, 4, 676);
-    });
-    boxes.push([0, top - 6.5 * step, 0.138, 8.17, step - 0.17, 0.19, 0x838689]);
-  }
-  batch(new T.BoxGeometry(), boxes);
-  batch(new T.TorusGeometry(1.21, 0.09, 8, 48), rings);
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
-  geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  geometry.computeVertexNormals();
-  const map = new T.CanvasTexture(canvas);
-  map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
-  const signs = new T.Mesh(
-    geometry,
-    new T.MeshStandardMaterial({ map, roughness: 0.84 }),
+      g.font = "bold 44px Georgia, serif";
+      g.scale(1, 2.47);
+      g.fillStyle = "#39281f";
+      g.fillText("INTERNATIONAL MOUNTAIN RESORT", 2, 4, 697);
+      g.fillStyle = "#e6dfd0";
+      g.fillText("INTERNATIONAL MOUNTAIN RESORT", 0, 1, 697);
+    },
   );
-  signs.receiveShadow = true;
-  root.add(signs);
+  atlas.finish();
+  const shield = new T.Shape();
+  outline.shield.forEach(([x, y], i) =>
+    i ? shield.lineTo(x, y) : shield.moveTo(x, y),
+  );
+  const shapes = {
+    frame: new T.BoxGeometry(),
+    crest: new T.TorusGeometry(radius, tube, 8, 64),
+    shield: new T.ExtrudeGeometry(shield, {
+      depth: 1,
+      bevelEnabled: false,
+    }).translate(0, 0, -0.5),
+    disc: new T.CylinderGeometry(0.5, 0.5, 1, 32),
+    stone: new T.DodecahedronGeometry(0.59, 0),
+    bowl: new T.CylinderGeometry(1, 0.26, 0.18, 24),
+  };
+  const material = new T.MeshStandardMaterial({ roughness: 0.75 });
+  for (const [key, items] of batches) {
+    const mesh = new T.InstancedMesh(shapes[key], material, items.length);
+    items.forEach(([matrix, col], i) => {
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, col);
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.name = key;
+    root.add(mesh);
+  }
   return root;
 }
 
-function disc(g, x, y, r, color) {
-  g.fillStyle = color;
+// Stepped fieldstone planter, shelving towards the highway. The low return
+// cloud resolves the front rim to about half a metre, not individual stones.
+function terrace(north, low, floor, part, strut) {
+  const block = (...p) => part("frame", ...p);
+  let seed = north ? 83 : 113;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const colors = [0xb39982, 0x9c816b, 0x938778, 0xc2ad96, 0x80715f, 0x716a62];
+  function course(x0, x1, top, front, bottom) {
+    const rows = Math.ceil((top - bottom) / 0.236);
+    for (let j = 0; j < rows; j++) {
+      const h = (top - bottom) / rows;
+      for (let x = x0; x < x1;) {
+        let w = 0.25 + rnd() * 0.37;
+        if (x + w > x1 - 0.21) w = x1 - x;
+        const u = x + w / 2;
+        part(
+          "stone",
+          u,
+          top - h * (j + 0.5),
+          front(u),
+          w * 1.08,
+          h * (1.04 + rnd() * 0.15),
+          0.39 + rnd() * 0.13,
+          colors[Math.floor(rnd() * colors.length)],
+          new T.Quaternion().setFromEuler(
+            new T.Euler(rnd() * 0.4, rnd() - 0.5, (rnd() - 0.5) * 0.34),
+          ),
+        );
+        x += w;
+      }
+    }
+  }
+  const face = 1.61,
+    cap = low - 0.69;
+  const toe = Math.min(
+    -0.6,
+    ...[-6, -3, 0, 3, 6].map((x) => floor(x, -1) - 0.15),
+  );
+  block(0, (toe + cap) / 2, 0.035, 11.36, cap - toe, 3.05, 0x655542);
+  block(0, low - 0.33, 0.155, 10.26, 0.7, 2.87, 0x805240);
+  course(-5.72, 5.72, cap, () => face, 0);
+  course(-5.72, 5.72, cap, () => -1.5, toe);
+  const width = 7.76;
+  const lip = (x) => (north ? 5.55 : 6.05) - 0.045 * x * x;
+  for (let i = -24; i < 24; i++) {
+    const w = width / 24,
+      x = (i + 0.5) * w,
+      d = lip(x);
+    const h = Math.min(-0.31, floor(x, d) - 0.09);
+    block(x, (h + 0.392) / 2, d / 2, w + 0.002, 0.392 - h, d, 0x67664b);
+  }
+  course(-width, width, 0.486, lip, -0.56);
+  // Low planting within the curb and clumps flanking the sign.
+  for (let i = 0; i < 93; i++) {
+    const x = (rnd() * 2 - 1) * 7.47,
+      z = 1.92 + rnd() * (lip(x) - 2.3);
+    const h =
+      0.16 +
+      rnd() * 0.23 +
+      T.MathUtils.smoothstep(Math.abs(x), 4.4, 6.4) * rnd() * 1.6;
+    part(
+      "stone",
+      x,
+      0.33 + h * 0.31,
+      z,
+      0.58 + rnd() * 0.43,
+      h,
+      0.61 + rnd() * 0.53,
+      [0x777343, 0x9a9555, 0x62613b, 0x5c672f][i % 4],
+      rnd() * 3,
+    );
+  }
+  if (north) {
+    // North tripod and shallow bowl. The dated view shows no flame.
+    const dark = 0x37312b;
+    for (let i = 0; i < 3; i++) {
+      const a = (i * 2 * Math.PI) / 3,
+        x = Math.cos(a),
+        z = Math.sin(a);
+      strut(
+        [x * 0.73, 0.38, 3.31 + z * 0.73],
+        [x * 0.24, 3.41, 3.31 + z * 0.24],
+        0.061,
+        dark,
+      );
+    }
+    part("bowl", 0, 3.45, 3.31, 0.936, 1, 0.936, dark);
+    block(0, 3.65, 3.31, 0.15, 0.41, 0.15, dark);
+  }
+  // Pole silhouettes are visible at the sides. Omit transient fabric.
+  for (const side of [-1, 1]) {
+    const x = side * 6.54;
+    const foot = floor(x, 0.43) - 0.11;
+    block(x, (15.5 + foot) / 2, 0.43, 0.106, 15.5 - foot, 0.106, edge);
+    part("stone", x, 15.55, 0.43, 0.163, 0.166, 0.163, 0xc19857);
+  }
+  return 1.608;
+}
+
+const outline = {
+  square: [
+    [-0.5, -0.5],
+    [0.5, -0.5],
+    [0.5, 0.5],
+    [-0.5, 0.5],
+  ],
+  shield: [
+    [0, -0.5],
+    [0.36, -0.39],
+    [0.5, -0.25],
+    [0.5, 0.5],
+    [-0.5, 0.5],
+    [-0.5, -0.25],
+    [-0.36, -0.39],
+  ],
+  disc: Array.from({ length: 32 }, (_, k) => [
+    Math.cos((k * Math.PI) / 16) * 0.5,
+    Math.sin((k * Math.PI) / 16) * 0.5,
+  ]),
+};
+// One atlas per tower. Silhouettes are cut into the geometry, keeping the
+// gaps around discs and shields open from the rear as well as the front.
+function faces(root) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 768;
+  canvas.height = 1344;
+  const g = canvas.getContext("2d"),
+    vertices = [],
+    uv = [],
+    idx = [];
+  function paint([x, y, z], angle, w, h, col, row, span, shape, draw) {
+    const start = vertices.length / 3;
+    for (const [i, j] of outline[shape]) {
+      vertices.push(
+        x + Math.cos(angle) * w * i,
+        y + j * h,
+        z - Math.sin(angle) * w * i,
+      );
+      uv.push(
+        (col + span / 2 + i * (span - 0.04)) / 4,
+        1 - (row + 0.5 - j * 0.96) / 7,
+      );
+    }
+    for (let i = 2; i < outline[shape].length; i++)
+      idx.push(start, start + i - 1, start + i);
+    g.save();
+    g.translate(col * 192, row * 192);
+    g.beginPath();
+    g.rect(0, 0, 192 * span, 192);
+    g.clip();
+    g.translate(span * 96, 96);
+    g.fillStyle = "#faf7eb";
+    g.fillRect(-span * 96, -96, span * 192, 192);
+    draw(g);
+    g.restore();
+  }
+  function finish() {
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+    geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    const mesh = new T.Mesh(
+      geo,
+      new T.MeshStandardMaterial({ map, roughness: 0.78 }),
+    );
+    mesh.name = "Street-facing lettering and emblems";
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+  return { paint, finish };
+}
+
+function disc(g, x, y, r, shade) {
+  g.fillStyle = shade;
   g.beginPath();
-  g.arc(x, y, r, 0, Math.PI * 2);
+  g.arc(x, y, r, 0, 2 * Math.PI);
   g.fill();
 }
-
-function emblem(g, id) {
-  const colors = [
-    "#be4032",
-    "#368093",
-    "#e2aa31",
-    "#203d60",
-    "#7c8642",
-    "#82828e",
-    "#9a5b41",
-  ];
-  const shade = colors[id % 7];
-  disc(g, 0, 0, 83, shade);
-  disc(g, 0, 0, 74, "#fbf4d6");
-  disc(g, 0, 0, 66, colors[(id * 3 + 1) % 7]);
-  g.rotate(id * 0.35);
-  const blades = 4 + (id % 6);
-  for (let i = 0; i < blades; i++) {
-    g.rotate((2 * Math.PI) / blades);
-    g.fillStyle = "#fff8de";
-    g.beginPath();
-    g.moveTo(-12, 0);
-    g.lineTo(0, -60);
-    g.lineTo(12, 0);
-    g.fill();
-  }
-  disc(g, 0, 0, 20, shade);
+function line(g, tint, width, ...points) {
+  g.strokeStyle = tint;
+  g.lineWidth = width;
+  g.lineJoin = g.lineCap = "round";
+  g.beginPath();
+  for (const [x, y] of points) g.lineTo(x, y);
+  g.stroke();
 }
 
-function sport(g, id) {
-  if (id % 2 === 1) g.scale(-1, 1);
-  g.rotate(((id % 4) - 1.5) * 0.17);
-  const ink = "#fcf9e8";
-  const lean = (id % 3) * 11;
-  disc(g, 17 + lean, -48, 13, ink);
-  g.strokeStyle = ink;
-  g.lineCap = g.lineJoin = "round";
-  function line(width, ...points) {
-    g.lineWidth = width;
-    g.beginPath();
-    for (const [x, y] of points) g.lineTo(x, y);
-    g.stroke();
+function wordmark(g) {
+  g.fillStyle = "#292741";
+  g.fillRect(-384, -96, 768, 192);
+  const orange = "#ef8754",
+    cream = "#eee6da";
+  disc(g, -319, 0, 42, orange);
+  disc(g, -326, 6, 32, "#292741");
+  line(g, cream, 8, [-357, 6], [-347, 24], [-325, 37], [-314, 37]);
+  line(g, orange, 11, [-342, -3], [-326, -17], [-297, -17], [-284, -5]);
+  g.font = "bold 92px Arial, sans-serif";
+  g.textBaseline = "middle";
+  g.fillStyle = orange;
+  g.fillText("PALISADES", -259, 5, 352);
+  g.strokeStyle = cream;
+  g.lineWidth = 3;
+  g.strokeText("TAHOE", 96, 5, 245);
+}
+
+// Observed field colors and broad motifs, not reproductions of heraldry.
+// Row three is open in the October 2022 panorama.
+const badges = [
+  "disc",
+  "shield",
+  "disc",
+  "disc",
+  "square",
+  "square",
+  "shield",
+  "shield",
+  null,
+  null,
+  null,
+  null,
+  "shield",
+  "square",
+  "square",
+  "shield",
+  "square",
+  "disc",
+  "disc",
+  "shield",
+  "disc",
+  "shield",
+  "disc",
+  "shield",
+];
+
+function emblem(g, id) {
+  const cream = "#faf5df",
+    red = "#cb3d36",
+    green = "#34785e",
+    blue = "#3671ae",
+    ochre = "#c69b43",
+    ink = "#393e48";
+  function rays(count, fill, l) {
+    for (let k = 0; k < count; k++) {
+      g.rotate((2 * Math.PI) / count);
+      line(g, fill, 7, [0, -23], [0, -l]);
+    }
   }
-  line(18, [6 + lean, -26], [-21, 10]);
-  line(13, [-21, 10], [16, 22], [-7, 49], [-51, 46 - lean]);
-  line(10, [-46, -27 + lean], [6 + lean, -26], [21, 0], [53, -19 + lean]);
-  line(5, [-71, 58], [59, 58], [72, 48]);
-  line(4, [53, -19 + lean], [-15, 54]);
+  function eagle(fill) {
+    for (const sign of [-1, 1]) {
+      g.save();
+      g.scale(sign, 1);
+      for (let j = 0; j < 5; j++)
+        line(g, fill, 9, [4, 0], [44, -37 + j * 8], [65 - j * 5, -42 + 18 * j]);
+      line(g, fill, 9, [0, -19], [13, -53], [28, -47]);
+      line(g, fill, 10, [0, 12], [30, 52], [12, 45]);
+      g.restore();
+    }
+    disc(g, 0, 2, 19, ochre);
+  }
+  switch (id) {
+    case 0:
+      disc(g, 0, 0, 79, ochre);
+      disc(g, 0, 0, 68, cream);
+      disc(g, 0, -5, 48, blue);
+      disc(g, 0, -25, 9, ochre);
+      line(g, ochre, 10, [-15, 25], [0, -10], [15, 25]);
+      line(g, red, 15, [-41, 52], [0, 61], [41, 52]);
+      break;
+    case 1:
+      g.fillStyle = red;
+      g.fillRect(-96, -96, 192, 46);
+      g.fillRect(-96, 50, 192, 46);
+      line(g, green, 8, [0, -28], [0, 37]);
+      for (let y = -22; y <= 20; y += 12)
+        line(g, green, 12, [y * -0.5 - 20, y], [y * 0.5 + 20, y]);
+      break;
+    case 2:
+    case 17:
+      disc(g, 0, 0, 96, id === 2 ? ochre : blue);
+      rays(12, cream, 49);
+      disc(g, 0, 0, 25, cream);
+      break;
+    case 3:
+      line(g, ink, 8, [-38, -28], [-30, -5], [0, -24], [23, -3], [34, -34]);
+      line(g, ink, 9, [-23, 15], [0, 23], [23, 15]);
+      break;
+    case 4:
+      disc(g, 0, 0, 66, ochre);
+      disc(g, 0, 0, 58, blue);
+      disc(g, 0, 0, 50, cream);
+      line(g, red, 19, [-34, -22], [34, -22]);
+      line(g, green, 19, [-34, 22], [34, 22]);
+      break;
+    case 6:
+    case 7:
+    case 21:
+      g.fillStyle = id === 7 ? cream : red;
+      g.fillRect(-96, -96, 192, 192);
+      eagle(id === 7 ? ink : cream);
+      break;
+    case 12:
+      g.fillStyle = red;
+      g.fillRect(-96, -96, 192, 192);
+      g.fillStyle = cream;
+      g.fillRect(-68, -27, 136, 43);
+      g.fillRect(-23, -68, 46, 123);
+      break;
+    case 15:
+      g.fillStyle = red;
+      g.fillRect(-58, -44, 116, 100);
+      line(g, ochre, 15, [-39, -60], [41, -60]);
+      line(g, cream, 13, [-17, 28], [15, 20], [7, -26], [-12, -15]);
+      break;
+    case 20:
+      disc(g, 0, 0, 43, red);
+      g.fillStyle = blue;
+      g.beginPath();
+      g.arc(0, 0, 43, 0, Math.PI);
+      g.fill();
+      disc(g, -21, 0, 21, red);
+      disc(g, 21, 0, 21, blue);
+      break;
+    case 22:
+      disc(g, 0, 0, 91, red);
+      disc(g, -9, 0, 52, cream);
+      disc(g, 5, -4, 45, red);
+      disc(g, 50, 0, 8, cream);
+      break;
+    default: {
+      const palette = {
+        5: green,
+        13: blue,
+        14: green,
+        16: red,
+        18: ink,
+        19: ochre,
+        23: ink,
+      };
+      const tone = palette[id];
+      for (const side of [-1, 1]) {
+        line(
+          g,
+          tone,
+          7,
+          [side * 17, -45],
+          [side * 46, -28],
+          [side * 56, 10],
+          [side * 36, 50],
+        );
+        if (id === 5 || id === 16)
+          for (let i = 0; i < 4; i++)
+            disc(g, side * (48 + i * 2), i * 13 - 25, 11, tone);
+      }
+      disc(g, 0, -53, 12, ochre);
+      if (id !== 14) line(g, tone, 12, [-22, 8], [0, -22], [25, 8]);
+      line(g, id === 5 ? red : ochre, 8, [-46, 54], [0, 65], [46, 54]);
+    }
+  }
+}
+
+// Each square is individually drawn from the road-facing subject in its bay.
+// Exact poses, lettering and colors remain approximate.
+function pictogram(g, id) {
+  const paper = "#f3f2df",
+    blue = "#244d9b";
+  const stroke = (w, ...pts) => line(g, paper, w, ...pts);
+  const dot = (x, y, r) => disc(g, x, y, r, paper);
+  g.fillStyle = blue;
+  g.fillRect(-96, -96, 192, 192);
+  switch (id) {
+    case 0:
+    case 3:
+    case 6:
+      if (id === 3) {
+        g.scale(-1, 1);
+        g.rotate(0.32);
+      }
+      if (id === 6) g.rotate(-0.36);
+      dot(28, -52, 12);
+      stroke(18, [11, -35], [-22, -10], [13, 12], [-6, 38]);
+      stroke(10, [-40, -49], [8, -28], [46, -8]);
+      stroke(8, [-61, 14], [42, 61], [58, 54]);
+      stroke(4, [46, -8], [15, 32]);
+      break;
+    case 1:
+      stroke(5, [-61, -37], [55, -68]);
+      stroke(8, [0, -52], [-18, -15], [18, -15], [0, -52]);
+      g.fillStyle = paper;
+      g.fillRect(-58, -8, 116, 58);
+      g.fillStyle = blue;
+      for (let i = 0; i < 5; i++) g.fillRect(-48 + i * 20, 2, 14, 28);
+      break;
+    case 2:
+      dot(0, 0, 64);
+      line(g, blue, 8, [-19, -46], [-19, 42]);
+      for (let i = -1; i <= 1; i++)
+        line(g, blue, 5, [-19 + i * 9, -41], [-19 + i * 9, -13], [-19, -4]);
+      line(g, blue, 10, [17, 41], [17, -39], [10, 1], [18, 0]);
+      break;
+    case 4:
+      for (let j = 0; j < 6; j++) {
+        g.rotate(Math.PI / 3);
+        stroke(7, [0, 0], [0, -63]);
+        stroke(6, [-17, -51], [0, -35], [17, -51]);
+      }
+      break;
+    case 5:
+      stroke(11, [-56, -32], [-56, 42], [-56, 21], [56, 21], [56, 42]);
+      dot(-34, -10, 10);
+      g.fillStyle = paper;
+      g.fillRect(-18, -18, 74, 24);
+      break;
+    case 7:
+      g.fillStyle = paper;
+      g.fillRect(-47, -11, 94, 68);
+      g.strokeStyle = paper;
+      g.lineWidth = 7;
+      g.beginPath();
+      g.arc(0, -10, 25, Math.PI, 2 * Math.PI);
+      g.stroke();
+      break;
+    case 12:
+      for (const x of [-27, 24]) {
+        const h = x < 0 ? 12 : 0;
+        dot(x + 11, -45 + h, 10);
+        stroke(12, [x + 8, -27 + h], [x - 5, 7], [x - 24, 51]);
+        stroke(11, [x - 5, 7], [x + 17, 48]);
+        stroke(8, [x + 2, -21 + h], [x + 24, -4]);
+        stroke(5, [x + 26, -17], [x + 20, 54]);
+      }
+      break;
+    case 13:
+      dot(4, -46, 12);
+      stroke(19, [5, -26], [4, 3]);
+      stroke(13, [-18, 53], [4, 0], [33, 51]);
+      stroke(10, [15, -18], [-26, -45]);
+      stroke(5, [-26, -45], [-57, 0], [-42, 4]);
+      break;
+    case 14:
+      for (const x of [-43, 43]) {
+        g.beginPath();
+        g.arc(x, 17, 30, 0, Math.PI * 2);
+        g.lineWidth = 7;
+        g.strokeStyle = paper;
+        g.stroke();
+      }
+      stroke(7, [-43, 17], [-18, -19], [1, 17], [-43, 17]);
+      stroke(7, [-18, -19], [26, -19], [1, 17]);
+      stroke(7, [43, 17], [19, -42], [42, -42]);
+      stroke(8, [-38, -27], [-15, -27]);
+      break;
+    case 15:
+      dot(34, -13, 13);
+      stroke(17, [-44, -29], [-14, -40], [5, -6], [-21, 11]);
+      stroke(8, [-56, 21], [-29, 11], [-2, 21], [25, 11], [54, 21]);
+      break;
+  }
 }

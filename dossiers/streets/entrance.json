@@ -1,0 +1,131 @@
+{
+  "id": "entrance",
+  "date": "2026-12-30",
+  "street": "Olympic Valley Road at River Road (SR 89)",
+  "frame": "EPSG 26910 E,N relative to 740000,4343000 and NAVD88 Z relative to 1800 m",
+  "node": [
+    1823.897,
+    241.992
+  ],
+  "joins": [
+    1011558,
+    1009440,
+    1012876
+  ],
+  "camera": {
+    "pano": "GXQuevR5uzW6FZijzliD_Q",
+    "lat": 39.2048,
+    "lon": -120.199494,
+    "heading": 277,
+    "pitch": 6,
+    "month": "2022-10"
+  },
+  "observations": [
+    "Both ring-topped grids visible in Google Street View and Apple Maps Look Around. Apple date unavailable.",
+    "North has four columns by seven occupied emblem rows. South has a shorter blue sports panel pattern with open cells and wider lower signs.",
+    "Curved signal arms, island noses and turn arrows on the west approach."
+  ],
+  "estimates": {
+    "towers": [
+      {
+        "side": "north",
+        "center": [
+          1797.53,
+          281.78
+        ],
+        "ground": 64.1,
+        "peak": 84.26,
+        "height": 20.16,
+        "axisCCWFromEast": 29.82,
+        "faceBearingGrid": 150,
+        "seed": [
+          1797.7,
+          281.5,
+          31
+        ],
+        "crestSamples": 150
+      },
+      {
+        "side": "south",
+        "center": [
+          1774.2,
+          207.05
+        ],
+        "ground": 64.76,
+        "peak": 84.95,
+        "height": 20.19,
+        "axisCCWFromEast": -70.01,
+        "faceBearingGrid": 70,
+        "seed": [
+          1774,
+          207,
+          -75
+        ],
+        "crestSamples": 314
+      }
+    ],
+    "overallWidthM": [
+      8,
+      9
+    ],
+    "towerSpacingM": 78.3,
+    "westSection": {
+      "east": 1760,
+      "northEdges": [
+        236,
+        260
+      ]
+    },
+    "islandHints": [
+      [
+        1816,
+        252
+      ],
+      [
+        1810,
+        233
+      ]
+    ],
+    "southCrossingEastEnd": [
+      1834,
+      230
+    ]
+  },
+  "rejected": [
+    [
+      1801.7,
+      255.5
+    ],
+    [
+      1799.4,
+      220.8
+    ]
+  ],
+  "rejectionReason": "10 m clusters project over pavement. No reliable base match.",
+  "gaps": [
+    "Footings, thickness, backs and image dates for current emblems",
+    "Current signals, lane permissions and pavement extents"
+  ],
+  "sources": [
+    {
+      "label": "Placer County road centerlines",
+      "url": "https://services6.arcgis.com/PArfeTGcwA9RGNzN/ArcGIS/rest/services/Roads/FeatureServer/0"
+    },
+    {
+      "label": "Google Street View from the highway",
+      "url": "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=277&pitch=6&fov=90"
+    },
+    {
+      "label": "Apple Maps Look Around",
+      "url": "https://maps.apple.com/?ll=39.204807,-120.199444"
+    },
+    {
+      "label": "USGS collection",
+      "url": "https://usgs-lidar-public.s3.amazonaws.com/CA_SierraNevada_5_2022/ept.json"
+    },
+    {
+      "label": "NAIP August 2024",
+      "url": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/39120/m_3912055_nw_10_060_20240812.tif"
+    }
+  ]
+}

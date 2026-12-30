@@ -12,12 +12,17 @@ const b = await chromium.launch({
 });
 try {
   const p = await b.newPage({
-    viewport: { width: 1330, height: 836 },
+    deviceScaleFactor: Number(process.env.DPR || 1),
+    viewport: {
+      width: Number(process.env.WIDTH || 1330),
+      height: Number(process.env.HEIGHT || 836),
+    },
     reducedMotion: "reduce",
   });
-  p.on("pageerror", (e) => console.log(e.stack));
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.stack));
   p.on("console", (m) => {
-    if (m.type() === "error") console.log(m.text().slice(-1000));
+    if (m.type() === "error") errors.push(m.text().slice(-1000));
   });
   await p.route("http://127.0.0.1:8878/**", (r) => {
     const key = new URL(r.request().url()).pathname.slice(1) || "index.html";
@@ -60,7 +65,7 @@ try {
    }
    controls.addEventListener("change",request);
    const percentile=(a,n)=>a.slice().sort((a,b)=>a-b)[Math.floor(n*(a.length-1))]
-   return {gpu,roots,ms50:percentile(frameTime,.5),ms95:percentile(frameTime,.95),tris:percentile(tris,.5),calls:percentile(draws,.5),points:percentile(points,.5),frameTime}
+   return {gpu,buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],roots,ms50:percentile(frameTime,.5),ms95:percentile(frameTime,.95),tris:percentile(tris,.5),calls:percentile(draws,.5),points:percentile(points,.5),frameTime}
  }
  `,
       });
@@ -80,6 +85,7 @@ try {
       (n) => window.testPath(n),
       Number(process.env.N || 60),
     );
+    if (errors.length) throw Error(errors.join("\n"));
     rows.push({ key, ...stats });
     console.log(
       key,

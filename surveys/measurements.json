@@ -1,0 +1,59 @@
+{
+  "nodes": 1644,
+  "returns": 69256527,
+  "cropped": 65149624,
+  "groundSamples": 121300,
+  "groundMedian": -0.001,
+  "groundAbs95": 0.08,
+  "painted": 420370,
+  "seven": 737299,
+  "buildings": 659,
+  "footprints": 1174,
+  "priority": [
+    {
+      "id": 7051750,
+      "area": 228.4,
+      "coverage": 0.9,
+      "support": 775,
+      "p10_p50_p90_m": [
+        3.2,
+        4.23,
+        4.73
+      ]
+    },
+    {
+      "id": 10116709,
+      "area": 277.8,
+      "coverage": 0.763,
+      "support": 794,
+      "p10_p50_p90_m": [
+        4.15,
+        7.66,
+        8.82
+      ]
+    },
+    {
+      "id": 12121465,
+      "area": 58.3,
+      "coverage": 0.873,
+      "support": 172,
+      "p10_p50_p90_m": [
+        2.82,
+        3.25,
+        3.65
+      ]
+    },
+    {
+      "id": 16665434,
+      "area": 303.2,
+      "coverage": 0.863,
+      "support": 980,
+      "p10_p50_p90_m": [
+        4.24,
+        5.69,
+        6.74
+      ]
+    }
+  ],
+  "peaks": 36333
+}

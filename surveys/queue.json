@@ -1,0 +1,38 @@
+[
+  {
+    "id": "winding", "title": "Winding Creek", "type": "Road network",
+    "state": "Surveyed", "focus": [741320,4343680], "camera": [1160, 53, -18],
+    "summary": "Follow Winding Creek Road from Olympic Valley Road past Tiger Tail and Trails End to the Shoshone junction and Painted Rock Court. The upper neighborhood has documented gated access.",
+    "next": "Survey both sides of the maintenance transition, the bridge and gate before modeling surfaces, markings or signs."
+  },
+  {
+    "id": "painted", "title": "155 Painted Rock Ct", "type": "Residential lot",
+    "state": "Surveyed", "apn": "096-630-017-000", "address": "155 PAINTED ROCK CT", "camera": [86, 38, 11],
+    "summary": "Lot 17 in Painted Rock Estates, on the north side of the court at Winding Creek. The mapped house and driveway are visible in the 2024 aerial.",
+    "next": "Verify the frontage in independent exterior photos. Recover roof planes and driveway grades, then request a separate dossier review."
+  },
+  {
+    "id": "seven", "title": "7-Eleven", "type": "Store 23009",
+    "state": "Address verified", "apn": "096-230-036-000", "address": "3041 RIVER RD", "camera": [201, 44, -23],
+    "summary": "3041 River Road, west of SR 89. The parcel contains several structures. The pin uses the county address point.",
+    "next": "Verify storefront, signs, approaches and individual building uses against dated ground views."
+  },
+  {
+    "id": "entrance", "title": "Valley entrance", "type": "SR 89 junction",
+    "state": "Mapped", "focus": [741823.897,4343241.992], "camera": [352, 44, -54],
+    "summary": "Olympic Valley Road meets River Road at State Route 89. The marker is the common node of the county centerlines.",
+    "next": "Measure the lane split and island geometry. Review current controls and monument photographs separately."
+  },
+  {
+    "id": "olympic", "title": "Olympic Valley Rd", "type": "Main corridor",
+    "state": "Mapped", "focus": [740105.62,4343251.08], "camera": [2770, 46, -9],
+    "summary": "Fourteen county road segments run from River Road west to Shirley Canyon Road. The mapped centerline is 3.77 km long.",
+    "next": "Work west from the highway, resolving bridges and junctions before intervening streets."
+  },
+  {
+    "id": "valley", "title": "Entire valley", "type": "Regional terrain",
+    "state": "Base terrain", "focus": [737600,4342850], "camera": [7960, 58, 0],
+    "summary": "From the western ridges to the Truckee River. The study window also includes portions of neighboring drainages.",
+    "next": "Extend the point survey to the western ridges. Check missing footprints, paths and vegetation against the aerial."
+  }
+]

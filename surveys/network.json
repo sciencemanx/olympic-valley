@@ -1,0 +1,148 @@
+[
+  {
+    "name": "FOREST GLEN RD",
+    "length_m": 744.75,
+    "direct": false,
+    "joins": [
+      1005065,
+      1005209
+    ],
+    "maintenanceMatches": [
+      1005065,
+      1005209
+    ]
+  },
+  {
+    "name": "OLYMPIC VALLEY RD",
+    "length_m": 3773.93,
+    "direct": true,
+    "joins": [
+      1006283,
+      1005731,
+      1005743,
+      1005750,
+      1005049,
+      1012773,
+      1005215,
+      1006015,
+      1011558,
+      1005757,
+      1011722,
+      1005748,
+      1012389,
+      1005339
+    ],
+    "maintenanceMatches": [
+      1006283,
+      1005731,
+      1005743,
+      1005750,
+      1005049,
+      1012773,
+      1005215,
+      1006015,
+      1011558,
+      1005757,
+      1011722,
+      1005748,
+      1012389,
+      1005339
+    ]
+  },
+  {
+    "name": "PAINTED ROCK CT",
+    "length_m": 90.44,
+    "direct": true,
+    "joins": [
+      1005313
+    ],
+    "maintenanceMatches": []
+  },
+  {
+    "name": "SHOSHONE CT",
+    "length_m": 82.5,
+    "direct": true,
+    "joins": [
+      1005824
+    ],
+    "maintenanceMatches": []
+  },
+  {
+    "name": "SHOSHONE WAY",
+    "length_m": 209.3,
+    "direct": true,
+    "joins": [
+      1006101
+    ],
+    "maintenanceMatches": []
+  },
+  {
+    "name": "TIGER TAIL RD",
+    "length_m": 1103.25,
+    "direct": true,
+    "joins": [
+      1005198,
+      1005069,
+      1005064
+    ],
+    "maintenanceMatches": [
+      1005198,
+      1005069,
+      1005064
+    ]
+  },
+  {
+    "name": "TRAILS END",
+    "length_m": 70.76,
+    "direct": true,
+    "joins": [
+      1005212
+    ],
+    "maintenanceMatches": [
+      1005212
+    ]
+  },
+  {
+    "name": "VICTOR DR",
+    "length_m": 174.87,
+    "direct": false,
+    "joins": [
+      1000108,
+      1005075,
+      1000103
+    ],
+    "maintenanceMatches": [
+      1000108,
+      1005075,
+      1000103
+    ]
+  },
+  {
+    "name": "VICTOR PL",
+    "length_m": 173.56,
+    "direct": false,
+    "joins": [
+      1005210
+    ],
+    "maintenanceMatches": [
+      1005210
+    ]
+  },
+  {
+    "name": "WINDING CREEK RD",
+    "length_m": 1162.19,
+    "direct": false,
+    "joins": [
+      1005310,
+      1007216,
+      1005214,
+      1005196,
+      1005823,
+      1005197
+    ],
+    "maintenanceMatches": [
+      1005214,
+      1005197
+    ]
+  }
+]

@@ -236,14 +236,14 @@ function shape(family, variant, lod) {
     [0, leafy ? 1 : 0.955, 0],
     family.stem,
     leafy ? 0.006 : 0.016,
-    [8, 5, 3, 3][lod],
+    [8, 4][lod],
     0,
   );
 
   if (leafy) {
     // Real bare stems and forking limbs stay in the winter draw range.
     const buds = [];
-    const n = [9, 7, 4, 2][lod];
+    const n = [9, 5][lod];
     for (let j = 0; j < n; j++) {
       const t = j / n,
         a = 2.39996 * j + rand() * 0.45;
@@ -316,93 +316,81 @@ function shape(family, variant, lod) {
         vertex(j, 3);
       }
     }
-    if (lod === 3) pod([0, 0.66, 0], 1.08, 0.34, 5);
-    else if (lod === 2) {
-      for (const [p, r, h] of buds) pod(p, r * 1.24, h * 1.27, 3);
-      pod([0, 0.78, 0], 0.77, 0.22, 4);
-    } else {
-      for (const [p, r, h] of buds) pod(p, r, h, lod === 0 ? 5 : 4);
-      pod([0, 0.797, 0], 0.64, 0.203, 6);
-    }
+    for (const [p, r, h] of buds)
+      pod(p, lod === 0 ? r : r * 1.14, h, lod === 0 ? 5 : 3);
+    pod([0, 0.797, 0], 0.64, 0.203, 6);
   } else {
     const { tiers, whorl, sag, skirt, rise, radius } = family;
-    if (lod < 3) {
-      // Staggered whorls share a leader. Paired wings arch down on either
-      // side of a branch spine, leaving lower boughs shaded under upper ones.
-      const levels = [tiers, Math.ceil(tiers * 0.69), Math.ceil(tiers * 0.45)][
-        lod
-      ];
-      for (let i = 0; i < levels; i++) {
-        const t = i / (levels - 1);
-        const h = foot + t * (0.987 - foot);
-        const count = [whorl, 3, 2][lod];
-        const angle = 2.39996 * i + rand() * 1.3;
-        for (let j = 0; j < count; j++) {
-          const a = angle + (turn * j) / count + 0.33 * rand(),
-            b = a + Math.PI / 2;
-          const y = h + (0.5 - rand()) * 0.081 * (1 - t);
-          const length = radius(t) * (0.61 + 0.63 * rand());
-          const tip = Math.min(
-            1,
-            y + length * (rise * t - sag + 0.038 * rand()),
-          );
-          const root = [0, y, 0],
-            end = v(a, length, tip);
-          const dim = 0.84 + 0.48 * t + 0.19 * rand();
-          const tile = (j + i + variant) % 4;
-          const snow = 0.35 + 0.22 * t + 0.32 * rand();
-          if (lod === 2) {
-            // A tilted spray around the same whorl axis. Two triangles keep
-            // branch tips visible in the middle distance, even in profile.
-            const p = [
-              add(root, v(b, length * 0.55, length * 0.038)),
-              add(end, v(b, length * 0.55, length * 0.038)),
-              add(end, v(b, -length * 0.6, -length * 0.119)),
-              add(root, v(b, -length * 0.6, -length * 0.119)),
-            ];
-            const tex = [
-              atlas(0, 0.01, tile),
-              atlas(1, 0.01, tile),
-              atlas(1, 0.99, tile),
-              atlas(0, 0.99, tile),
-            ];
-            for (const k of [0, 1, 2, 0, 2, 3])
-              point(
-                p[k],
-                tex[k],
-                dim * [0.72, 1.24, 1.17, 0.73][k],
-                v(a, 1, 6),
-                k < 2 ? snow : 0.17,
-              );
-            continue;
-          }
-          for (const sign of [-1, 1]) {
-            const wing = (p, drop) =>
-              add(p, v(b, sign * length * 0.58, -length * drop));
-            const shade = v(a + sign * 0.52, 1, 4.6),
-              up = v(a, 1, 8);
-            const edge = sign === 1 ? 0.993 : 0.007;
-            const points = [
-              root,
-              end,
-              wing(end, skirt * 0.58),
-              wing(root, skirt * 0.68),
-            ];
-            const tex = [
-              atlas(0, 0.5, tile),
-              atlas(1, 0.5, tile),
-              atlas(1, edge, tile),
-              atlas(0, edge, tile),
-            ];
-            const e = [snow * 0.53, snow, snow * 0.43, snow * 0.08];
-            const sh = [dim * 0.63, dim * 1.31, dim * 1.22, dim * 0.88];
-            for (const k of [0, 1, 2, 0, 2, 3])
-              point(points[k], tex[k], sh[k], k < 2 ? up : shade, e[k]);
-          }
+    // Staggered whorls share a leader. Paired wings arch down on either
+    // side of a branch spine, leaving lower boughs shaded under upper ones.
+    const levels = tiers;
+    for (let i = 0; i < levels; i++) {
+      const t = i / (levels - 1);
+      const h = foot + t * (0.987 - foot);
+      const count = whorl;
+      const angle = 2.39996 * i + rand() * 1.3;
+      for (let j = 0; j < count; j++) {
+        const a = angle + (turn * j) / count + 0.33 * rand(),
+          b = a + Math.PI / 2;
+        const y = h + (0.5 - rand()) * 0.081 * (1 - t);
+        const length = radius(t) * (0.61 + 0.63 * rand());
+        const tip = Math.min(1, y + length * (rise * t - sag + 0.038 * rand()));
+        const root = [0, y, 0],
+          end = v(a, length, tip);
+        const dim = 0.84 + 0.48 * t + 0.19 * rand();
+        const tile = (j + i + variant) % 4;
+        const snow = 0.35 + 0.22 * t + 0.32 * rand();
+        if (lod === 1) {
+          // The same spine and printed spray as the near tier. A diagonal
+          // through its ridge folds a single sheet into a sloping branch.
+          const p = [
+            add(root, v(b, length * 0.54, -length * skirt * 0.84)),
+            add(end, v(b, length * 0.5, length * 0.016)),
+            add(end, v(b, -length * 0.54, -length * skirt * 0.78)),
+            add(root, v(b, -length * 0.57, length * 0.016)),
+          ];
+          const tex = [
+            atlas(0, 0.01, tile),
+            atlas(1, 0.01, tile),
+            atlas(1, 0.99, tile),
+            atlas(0, 0.99, tile),
+          ];
+          for (const k of [0, 1, 2, 0, 2, 3])
+            point(
+              p[k],
+              tex[k],
+              dim * [0.55, 1.21, 1.16, 0.73][k],
+              v(a, 1, k === 0 || k === 2 ? 4 : 7),
+              snow * [0.1, 1, 0.38, 0.69][k],
+            );
+          continue;
+        }
+        for (const sign of [-1, 1]) {
+          const wing = (p, drop) =>
+            add(p, v(b, sign * length * 0.58, -length * drop));
+          const shade = v(a + sign * 0.52, 1, 4.6),
+            up = v(a, 1, 8);
+          const edge = sign === 1 ? 0.993 : 0.007;
+          const points = [
+            root,
+            end,
+            wing(end, skirt * 0.58),
+            wing(root, skirt * 0.68),
+          ];
+          const tex = [
+            atlas(0, 0.5, tile),
+            atlas(1, 0.5, tile),
+            atlas(1, edge, tile),
+            atlas(0, edge, tile),
+          ];
+          const e = [snow * 0.53, snow, snow * 0.43, snow * 0.08];
+          const sh = [dim * 0.63, dim * 1.31, dim * 1.22, dim * 0.88];
+          for (const k of [0, 1, 2, 0, 2, 3])
+            point(points[k], tex[k], sh[k], k < 2 ? up : shade, e[k]);
         }
       }
     }
-    // Each family retains its crown envelope at district scale.
+    // An inner skirt under the main branches shades the heart of the crown.
     function crown(t, tip, width, count, phase) {
       const branches = Array.from({ length: count }, (_, i) =>
         v(
@@ -430,21 +418,9 @@ function shape(family, variant, lod) {
         );
       }
     }
-    // Overlapping, offset skirts break up the outer profile. Keep the
-    // narrow internal masses on the two higher-detail branch tiers.
-    if (lod < 2) {
-      for (let i = 0; i < 4; i++) {
-        const tip = i === 3 ? 1 : foot + (1 - foot) * (i * 0.25 + 0.41);
-        crown(i * 0.25, tip, lod === 0 ? 0.21 : 0.39, 4, i * 0.41);
-      }
-    } else {
-      const tiers = lod === 2 ? 4 : 5;
-      for (let i = 0; i < tiers; i++) {
-        const t = i / tiers;
-        const tip =
-          i === tiers - 1 ? 1 : foot + (1 - foot) * (t + 1.82 / tiers);
-        crown(t, tip, lod === 2 ? 0.54 : 1.02, lod === 2 ? 4 : 3, 0.38 * i);
-      }
+    for (let i = 0; i < 4; i++) {
+      const tip = i === 3 ? 1 : foot + (1 - foot) * (i * 0.25 + 0.41);
+      crown(i * 0.25, tip, 0.21, 4, i * 0.41);
     }
   }
   const geo = new T.BufferGeometry();
@@ -546,170 +522,375 @@ export function forestClimate(root, season, snow) {
     );
 }
 
+// The same eye position selects a disjoint near mesh and distant point set.
+// Bin by 48 m tile once, then touch only the tiles inside the mesh radius.
+// A few metres of eye travel between refreshes amortizes streaming costs.
+const tileSize = 48,
+  meshRange = 163;
+function tileId(x, z) {
+  return x * 4096 + z;
+}
+
 export function forest(peaks, habitat) {
   const group = new T.Group();
-  const variants = new Map();
-  const deciduous = [];
-  for (const [i, family] of Object.values(families).entries()) {
-    const shapes = Array.from({ length: 3 }, (_, v) =>
-      [0, 1, 2, 3].map((level) => shape(family, v + i * 3, level)),
-    );
-    variants.set(family, shapes);
-    if (family === families.hardwood) deciduous.push(...shapes.flat());
-  }
-  const climate = { value: new T.Vector4(0, 0, 0, 0) };
-  group.userData = { climate, deciduous };
-  const leafy = material(climate, sprays()),
-    solid = material(climate, null);
+  const climate = { value: new T.Vector4() };
+  const leafy = material(climate, sprays());
+  const batches = [],
+    deciduous = [];
+  const types = Object.values(families);
+  const choices = types.map((family, index) => {
+    function make(level, variant) {
+      const geometry = shape(family, 3 * index + variant, level);
+      if (family === families.hardwood) deciduous.push(geometry);
+      const batch = { geometry, level, name: family.label, ids: [] };
+      batches.push(batch);
+      return batch;
+    }
+    return [
+      make(0, 0),
+      make(0, 1),
+      make(0, 2),
+      make(1, 0),
+      make(1, 1),
+      make(1, 2),
+    ];
+  });
+  const n = peaks.length / 5;
+  const centers = new T.BufferAttribute(new Float32Array(n * 3), 3);
+  const sizes = new T.BufferAttribute(new Float32Array(n * 3), 3);
+  const colors = new T.BufferAttribute(new Float32Array(n * 3), 3);
+  const turns = new Float32Array(n * 2);
   const cells = new Map();
-  for (let j = 0; j < peaks.length; j += 5) {
-    const x = peaks[j],
+  const c = new T.Color();
+  for (let i = 0; i < n; i++) {
+    const j = i * 5,
+      x = peaks[j],
       y = peaks[j + 1],
       z = peaks[j + 2],
       height = peaks[j + 3];
-    // Seed by local half-metre coordinates, independent of input order.
     const seed =
       (Math.imul(x * 2, 73856093) ^ Math.imul(z * 2, 19349663)) & 0x7fffffff;
     const rand = sequence(seed || 1);
-    const family = species(x, z, y, height, rand, habitat?.(x, -z));
-    const cx = Math.floor(x / 192),
-      cz = Math.floor(z / 192);
-    const id = family.label + "/" + cx + "/" + cz;
-    if (!cells.has(id)) {
-      const index = Math.abs(29 * cx + 37 * cz) % 3;
-      cells.set(id, { family, lod: variants.get(family)[index], ids: [] });
-    }
-    cells.get(id).ids.push([j, seed || 1]);
+    const family = species(
+      x,
+      z,
+      y,
+      height,
+      sequence(seed || 1),
+      habitat?.(x, -z),
+    );
+    rand();
+    rand();
+    const radius = peaks[j + 4] * family.width * (0.87 + 0.32 * rand());
+    turns[2 * i] = turn * rand();
+    turns[2 * i + 1] = radius * (0.83 + 0.31 * rand());
+    const broad = family === families.hardwood;
+    c.setHSL(
+      family.hue + 0.055 * (rand() - 0.5),
+      (broad ? 0.3 : 0.148) + 0.126 * rand(),
+      (broad ? 0.333 : 0.249) + 0.106 * rand(),
+      T.SRGBColorSpace,
+    );
+    centers.setXYZ(i, x, y + height * 0.55, z);
+    sizes.setXYZ(i, height, radius, types.indexOf(family));
+    colors.setXYZ(i, c.r, c.g, c.b);
+    const k = tileId(Math.floor(x / tileSize), Math.floor(z / tileSize));
+    if (!cells.has(k)) cells.set(k, []);
+    cells.get(k).push(i);
   }
-  const a = new T.Object3D(),
-    c = new T.Color();
-  for (const { family, lod, ids } of cells.values()) {
-    const tree = new T.InstancedMesh(lod[0], leafy, ids.length);
-    tree.name = family.label;
-    ids.forEach(([j, seed], i) => {
-      const rand = sequence(seed);
-      rand();
-      rand();
-      const r = peaks[j + 4] * family.width * (0.87 + 0.32 * rand());
-      a.position.fromArray(peaks, j);
-      a.rotation.y = turn * rand();
-      a.scale.set(r, peaks[j + 3], r * (0.83 + 0.31 * rand()));
-      a.updateMatrix();
-      tree.setMatrixAt(i, a.matrix);
-      const broad = family === families.hardwood;
-      tree.setColorAt(
-        i,
-        c.setHSL(
-          family.hue + 0.055 * (rand() - 0.5),
-          (broad ? 0.3 : 0.148) + 0.126 * rand(),
-          (broad ? 0.333 : 0.249) + 0.106 * rand(),
-          T.SRGBColorSpace,
-        ),
-      );
-    });
-    tree.computeBoundingBox();
-    tree.boundingSphere = tree.boundingBox.getBoundingSphere(new T.Sphere());
-    tree.userData = { lod, leafy, solid };
-    group.add(tree);
-  }
-  const far = distant(peaks, climate, group.children);
-  group.userData.far = far;
+  const anchor = new T.Vector3(0, -10000, 0);
+  const far = distant(centers, sizes, colors, climate, anchor);
+  group.userData = {
+    climate,
+    deciduous,
+    far,
+    batches,
+    anchor,
+    cells,
+    centers,
+    sizes,
+    peaks,
+    turns,
+    choices,
+    leafy,
+    colors,
+  };
   group.add(far);
   return group;
 }
 
-const detailDistances = [120, 395, 820];
-export function updateForest(trees, target, r, eye) {
-  const far = trees.userData.far;
-  const flags = far.geometry.attributes.activeCrown;
-  let changed = false;
-  for (const tree of trees.children) {
-    if (tree === far) continue;
-    const d = tree.boundingBox.distanceToPoint(target);
-    const visible = tree.boundingBox.distanceToPoint(eye ?? target) < 1100;
-    if (visible !== tree.visible) {
-      const start = tree.userData.offset;
-      flags.array.fill(visible ? 0 : 1, start, start + tree.count);
-      changed = true;
-      tree.visible = visible;
-    }
-    if (!visible) continue;
-    // The distance to the eye keeps nearby trees detailed when orbiting
-    // above a distant point. Hysteresis prevents repeated swaps at a boundary.
-    const distance = eye
-      ? tree.boundingBox.distanceToPoint(eye)
-      : Math.max(d, r * 0.83);
-    const limits = detailDistances;
-    const last = tree.userData.level;
-    let level = 0;
-    while (level < 3 && distance > limits[level] * (last === level ? 1.06 : 1))
-      level++;
-    tree.userData.level = level;
-    const { lod, leafy, solid } = tree.userData;
-    tree.geometry = lod[level];
-    tree.material = level === 3 ? solid : leafy;
-    tree.castShadow = tree.receiveShadow = r < 190 && d < 65;
+function upload(group, batch) {
+  const { turns, peaks, sizes, colors, leafy } = group.userData;
+  const count = batch.ids.length;
+  let tree = batch.mesh;
+  if (!count) {
+    if (tree) tree.visible = false;
+    return;
   }
-  if (changed) flags.needsUpdate = true;
+  if (!tree || count > tree.instanceMatrix.count) {
+    if (tree) {
+      group.remove(tree);
+      tree.dispose();
+    }
+    const capacity = Math.max(16, T.MathUtils.ceilPowerOfTwo(count));
+    tree = new T.InstancedMesh(batch.geometry, leafy, capacity);
+    tree.name = batch.name;
+    tree.userData.level = batch.level;
+    tree.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    tree.instanceColor = new T.InstancedBufferAttribute(
+      new Float32Array(3 * capacity),
+      3,
+    ).setUsage(T.DynamicDrawUsage);
+    // All batches are limited to the neighbourhood of the eye. Their
+    // changing contents don't need a new bounding volume every refresh.
+    tree.frustumCulled = false;
+    group.add(tree);
+    batch.mesh = tree;
+  }
+  tree.count = count;
+  tree.visible = true;
+  const matrix = new T.Matrix4();
+  for (let j = 0; j < count; j++) {
+    const i = batch.ids[j];
+    const r = sizes.getY(i),
+      width = turns[i * 2 + 1],
+      angle = turns[i * 2];
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    matrix.set(
+      r * c,
+      0,
+      width * s,
+      peaks[5 * i],
+      0,
+      peaks[5 * i + 3],
+      0,
+      peaks[5 * i + 1],
+      -r * s,
+      0,
+      width * c,
+      peaks[5 * i + 2],
+      0,
+      0,
+      0,
+      1,
+    );
+    tree.setMatrixAt(j, matrix);
+    tree.instanceColor.copyAt(j, colors, i);
+  }
+  tree.instanceMatrix.needsUpdate = true;
+  tree.instanceColor.needsUpdate = true;
 }
 
-// Beyond the branch meshes, one screen-aligned crown per measured peak.
-// The active flag follows the same cell as the detailed mesh so the two
-// representations can never double up, even on an oblique flight.
-function distant(peaks, climate, cells) {
-  const count = peaks.length / 5;
-  const geo = new T.BufferGeometry();
-  const locations = new Float32Array(count * 3),
-    size = new Float32Array(count * 2);
-  const tint = new Float32Array(count * 3);
-  const flags = new T.BufferAttribute(new Uint8Array(count), 1);
-  let offset = 0;
-  const m = new T.Matrix4();
-  for (const tree of cells) {
-    tree.userData.offset = offset;
-    for (let i = 0; i < tree.count; i++, offset++) {
-      tree.getMatrixAt(i, m);
-      const e = m.elements;
-      locations.set([e[12], e[13] + e[5] * 0.55, e[14]], offset * 3);
-      size.set([e[5], Math.hypot(e[0], e[2])], offset * 2);
-      tint.set(tree.instanceColor.array.subarray(3 * i, 3 * i + 3), offset * 3);
-    }
+export function updateForest(trees, target, r, eye) {
+  const state = trees.userData;
+  const { anchor, cells, centers, sizes, choices, batches } = state;
+  const view = eye ?? new T.Vector3(target.x, target.y + r * 0.83, target.z);
+  const refresh = anchor.distanceToSquared(view) > 16;
+  if (refresh) {
+    anchor.copy(view);
+    for (const b of batches) b.ids.length = 0;
+    const minX = Math.floor((view.x - meshRange) / tileSize),
+      maxX = Math.floor((view.x + meshRange) / tileSize);
+    const minZ = Math.floor((view.z - meshRange) / tileSize),
+      maxZ = Math.floor((view.z + meshRange) / tileSize);
+    for (let x = minX; x <= maxX; x++)
+      for (let z = minZ; z <= maxZ; z++) {
+        const cell = cells.get(tileId(x, z));
+        if (!cell) continue;
+        for (const i of cell) {
+          const east = centers.getX(i),
+            south = centers.getZ(i);
+          const d2 =
+            (east - view.x) ** 2 +
+            (centers.getY(i) - view.y) ** 2 +
+            (south - view.z) ** 2;
+          if (d2 >= meshRange ** 2) continue;
+          const h = sizes.getX(i);
+          const variant =
+            Math.abs(
+              29 * Math.floor(east / 192) + 37 * Math.floor(south / 192),
+            ) % 3;
+          const detail = d2 < (53 + 0.86 * h) ** 2 ? variant : 3 + variant;
+          choices[sizes.getZ(i)][detail].ids.push(i);
+        }
+      }
+    for (const batch of batches) upload(trees, batch);
   }
-  geo.setAttribute("position", new T.BufferAttribute(locations, 3));
-  geo.setAttribute("dimension", new T.BufferAttribute(size, 2));
-  geo.setAttribute("color", new T.BufferAttribute(tint, 3));
-  geo.setAttribute("activeCrown", flags);
+  const shadows = r >= 190 ? 0 : r > 48 ? 2 : 1;
+  if (!refresh && state.shadows === shadows) return;
+  state.shadows = shadows;
+  for (const { mesh, level } of batches)
+    if (mesh?.visible) {
+      mesh.castShadow = level < shadows;
+      mesh.receiveShadow = shadows > 0;
+    }
+}
+
+// Draw the growth profile in a small atlas once. Red stores relative canopy
+// light, green stores retained snow, blue separates bark from vegetation.
+function silhouettes() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 640;
+  canvas.height = 256;
+  const g = canvas.getContext("2d");
+  const rand = sequence(79579);
+  g.lineCap = "round";
+  for (const [i, family] of Object.values(families).entries()) {
+    g.save();
+    g.translate(128 * i + 64, 0);
+    function stroke(x, y, a, b, r, color) {
+      g.lineWidth = r;
+      g.strokeStyle = color;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(a, b);
+      g.stroke();
+    }
+    stroke(0, 251, 0, 31, 5, "rgb(104,0,255)");
+    if (family === families.hardwood) {
+      for (let j = 0; j < 26; j++) {
+        const y = 31 + 128 * rand(),
+          x = (rand() - 0.5) * (47 + 0.36 * y);
+        stroke(0, 190, x, y, 2, "rgb(119,30,255)");
+        for (let q = 0; q < 12; q++) {
+          const a = rand() * turn,
+            l = 16 * rand();
+          stroke(
+            x + l * Math.cos(a),
+            y + l * Math.sin(a),
+            x,
+            y,
+            7 + rand() * 12,
+            "rgb(" + (110 + rand() * 120) + ",115,0)",
+          );
+        }
+      }
+    } else {
+      const { radius, tiers, foot, sag, rise, skirt, whorl } = family;
+      for (let tier = 0; tier < tiers; tier++) {
+        const t = tier / (tiers - 1);
+        const phase = rand() * turn;
+        for (let branch = 0; branch < whorl; branch++) {
+          const a = phase + (branch * turn) / whorl + rand() * 0.4;
+          const length = radius(t) * (29 + 28 * rand());
+          const start =
+            241 * (1 - foot) * (1 - t) + 6 + 20 * (0.5 - rand()) * (1 - t);
+          const tip =
+            start +
+            length *
+              (4.7 * (sag - t * rise) - 0.15 * rand() + 0.18 * Math.sin(a));
+          const exposure = 0.22 + rand() * 0.45 + 0.25 * t;
+          const brightness = 0.57 + 0.3 * t + 0.18 * rand();
+          const dx = Math.cos(a) * length;
+          for (let j = 0; j < 21; j++) {
+            const u = (j + 0.3) / 21;
+            const x = dx * u,
+              y = start * (1 - u) + tip * u;
+            const w =
+              (0.18 + 0.33 * rand()) *
+              length *
+              (1 - 0.63 * u) *
+              (j % 2 ? 1 : -1);
+            const sideX = x + length * 0.15 * Math.cos(a) - Math.sin(a) * w;
+            const sideY = y + skirt * Math.abs(w) * (2 + rand() * 3);
+            const lum = brightness * (76 + 66 * u);
+            stroke(
+              x,
+              y,
+              sideX,
+              sideY,
+              Math.max(1.5, 4 - 2 * u),
+              "rgb(" + lum + ",12,0)",
+            );
+            if (rand() < 0.72)
+              stroke(
+                x,
+                y,
+                sideX * 0.68 + x * 0.32,
+                sideY * 0.54 + y * 0.46,
+                2.8,
+                "rgb(" + lum * 1.42 + "," + 250 * exposure + ",0)",
+              );
+          }
+          stroke(
+            0,
+            start,
+            dx,
+            tip,
+            1.45,
+            "rgb(" + 168 * brightness + "," + 255 * exposure + ",0)",
+          );
+        }
+      }
+    }
+    g.restore();
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.flipY = false;
+  return texture;
+}
+
+// Far peaks stay in one static point buffer. Cull near trunks in the vertex
+// shader without uploading per-tree flags as the camera moves.
+function distant(centers, sizes, colors, climate, anchor) {
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", centers);
+  geo.setAttribute("dimension", sizes);
+  geo.setAttribute("color", colors);
   const pointScale = { value: 1 };
   const mtl = new T.ShaderMaterial({
-    uniforms: { forestWeather: climate, pointScale },
+    uniforms: {
+      forestWeather: climate,
+      pointScale,
+      eye: { value: anchor },
+      crowns: { value: silhouettes() },
+    },
     vertexColors: true,
     vertexShader: `
     uniform float pointScale;
+    uniform vec3 eye;
     uniform vec4 forestWeather;
-    attribute vec2 dimension;
-    attribute float activeCrown;
-    varying vec3 shade;
-    varying vec2 profile;
+    attribute vec3 dimension;
+    varying vec4 shade;
+    varying vec3 profile;
     void main(){
       vec4 q=modelViewMatrix*vec4(position,1.);
       gl_Position=projectionMatrix*q;
-      if(activeCrown<.5||q.z>=0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
+      vec3 delta=position-eye;
+      if(dot(delta,delta)<${meshRange * meshRange}.||q.z>=0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
       float pitch=abs(viewMatrix[1].z);
-      float span=max(2.*dimension.y,dimension.x*sqrt(max(0.,1.-pitch*pitch))*.83);
+      float span=max(2.*dimension.y,dimension.x*sqrt(max(0.,1.-pitch*pitch))*.90);
       gl_PointSize=max(1.,span*pointScale/-q.z);
-      profile=vec2(min(.5,dimension.y/span*1.23),pitch);
+      profile=vec3(min(.5,dimension.y/span*1.04),pitch,dimension.z);
       float fog=1.-exp(-.000000003844*q.z*q.z);
-      vec3 foliage=mix(color*1.24,vec3(.42,.52,.61),forestWeather.w*.75);
-      shade=mix(foliage,vec3(.66,.73,.80),fog);
+      vec3 foliage=color*vec3(.96,.94,1.);
+      if(dimension.z>3.5){
+        foliage=mix(foliage*.62,vec3(.48,.25,.041),forestWeather.y);
+      }
+      shade=vec4(foliage,fog);
     }`,
     fragmentShader: `
-    varying vec3 shade;
-    varying vec2 profile;
+    uniform vec4 forestWeather;
+    uniform sampler2D crowns;
+    varying vec4 shade;
+    varying vec3 profile;
     void main(){
-      float y=gl_PointCoord.y,x=abs(gl_PointCoord.x-.5);
-      float width=mix(.09+.94*pow(y,.72),sqrt(max(0.,1.-pow(abs(y*2.-1.),2.))),profile.y);
-      if(x>width*profile.x)discard;
-      gl_FragColor=vec4(shade*(1.20-.57*y+.14*gl_PointCoord.x),1.);
+      float y=gl_PointCoord.y;
+      float x=(gl_PointCoord.x-.5)/profile.x;
+      if(abs(x)>1.)discard;
+      vec4 sampleTree=texture2D(crowns,vec2((.5*x+.5+profile.z)*.2,y));
+      float overhead=smoothstep(.65,.99,profile.y);
+      float disk=1.-smoothstep(.76,1.03,length(vec2(x,2.*y-1.)));
+      if(mix(sampleTree.a,disk,overhead)<.28)discard;
+      vec3 foliage = shade.rgb*mix(sampleTree.r*1.98,1.16,overhead);
+      float retention=mix(sampleTree.g,.49,overhead);
+      if(profile.z>3.5 && forestWeather.z>.5 && abs(x)>.19)discard;
+      vec3 needles=mix(foliage,vec3(.12,.079,.045),sampleTree.b);
+      float frost=smoothstep(.36,.95,retention+.61*forestWeather.w)*smoothstep(0.,.32,forestWeather.w);
+      vec3 snow=mix(vec3(.23,.31,.4),vec3(.66,.74,.80),retention);
+      vec3 tone=mix(needles,snow,frost)*(.73+.46*(1.-y));
+      gl_FragColor=vec4(mix(tone,vec3(.66,.73,.80),shade.w),1.);
       #include <colorspace_fragment>
     }`,
   });

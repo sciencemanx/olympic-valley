@@ -1,0 +1,61 @@
+{
+  "id": "signals",
+  "date": "2026-12-30",
+  "street": "Olympic Valley Road at River Road (SR 89)",
+  "frame": "../../surveys/frame.json",
+  "units": "metres E,N relative to EPSG 26910 (740000,4343000), Z relative to NAVD88 1800 m, grid bearings clockwise from north toward approaching drivers",
+  "countyNode": [1823.897,241.992],
+  "countyJoins": [1011558,1009440,1012876],
+  "camera": {
+    "provider": "Google Street View",
+    "pano": "GXQuevR5uzW6FZijzliD_Q",
+    "month": "2022-10",
+    "lat": 39.204800,
+    "lon": -120.199494,
+    "headingPitch": [[91,10],[226,15],[337,15]],
+    "observed": "Four grey masts, each with separate upper light arm, curved lower signal arm, two low vehicle heads and black hoods in yellow-edged backplates. Highway through green, left arrows red, cross approaches red in this capture."
+  },
+  "geometryEstimates": {
+    "description": "base includes median class 2 Z within 3 m. Tip is end of lower arm. Lamp is an upper light fixture estimate. headOffsets measure horizontal run from shaft, ordered in increasing distance. Face bearings and low head assignments are inferred.",
+    "uncertaintyM": {"baseXY":0.6,"tipXY":0.8,"headOffset":0.8,"height":0.5},
+    "armRootAGL":5.3,
+    "lampRootAGL":9.4,
+    "lowHeadCenterAGL":3.6,
+    "masts": [
+      {
+        "id":"NE","base":[1844.15,251.25,64.35],"tip":[1829.4,254.5,71.75],"lamp":[1839.5,252.35,75.05],
+        "cameraHeading":91,"facesGrid":197,"headOffsets":[7.9,11.8,14.9],
+        "heads":["through","through","left arrow"],"low":[["left arrow",197],["through",197]],
+        "signs":["Green Olympic Valley Road left blade on shaft","White U-turn symbol near tip, restriction detail unclear","No pedestrians symbol"]
+      },
+      {
+        "id":"SW","base":[1811.95,231.65,64.64],"tip":[1820.85,229.1,71.95],"lamp":[1816.6,230.05,75.25],
+        "cameraHeading":226,"facesGrid":17,"headOffsets":[3.7,9.0],
+        "heads":["through","left arrow"],"low":[["left arrow",17],["through",17]],
+        "signs":["Green Olympic Valley Road right blade on shaft"]
+      },
+      {
+        "id":"SE","base":[1837.7,231.85,64.74],"tip":[1839.15,239.0,71.85],"lamp":[1838.7,235.65,75.15],
+        "cameraHeading":91,"facesGrid":276,"headOffsets":[7.0],
+        "heads":["red circular, lower indications unresolved"],"low":[["circular red",276],["angled head, assignment uncertain",17]],
+        "signs":["White double left-arrow and NO U TURN plate inboard of tip"]
+      },
+      {
+        "id":"NW","base":[1818.05,251.35,64.31],"tip":[1816.85,245.45,71.4],"lamp":[1816.95,246.8,74.95],
+        "cameraHeading":337,"facesGrid":96,"headOffsets":[5.6],
+        "heads":["four-section, red circular, lower indications unresolved"],"low":[["left arrow",197],["side-facing head",96]],
+        "signs":["No pedestrians symbol with small directional plaque"]
+      }
+    ]
+  },
+  "gaps":["Static panorama only, no controller plan or timing","Lower aspect types, exact footing centers, secondary head bearings and pedestrian hardware incomplete","East apron visible, public route status unverified","Apple date and camera ID unavailable"],
+  "sources": {
+    "googleEast":"https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=91&pitch=10&fov=90",
+    "googleSW":"https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=226&pitch=15&fov=90",
+    "googleNW":"https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=337&pitch=15&fov=90",
+    "appleLeadSurvey":"https://maps.apple.com/?ll=39.204807,-120.199444",
+    "roads":"https://services6.arcgis.com/PArfeTGcwA9RGNzN/ArcGIS/rest/services/Roads/FeatureServer/0",
+    "lidar":"https://usgs-lidar-public.s3.amazonaws.com/CA_SierraNevada_5_2022/ept.json",
+    "aerial":"https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/39120/m_3912055_nw_10_060_20240812.tif"
+  }
+}

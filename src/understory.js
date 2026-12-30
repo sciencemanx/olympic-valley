@@ -1,4 +1,6 @@
 import * as T from "three";
+import { grass, uploadInstances } from "./grass.js";
+import { stoneMap } from "./ground.js";
 
 // Illustrative, camera-local ground cover. Each cached 20 m square is seeded
 // by its metric cell and samples the same site masks as the ground shader.
@@ -117,9 +119,9 @@ function cluster(type, seed) {
         h = 0.19 + 0.28 * rand();
       const blade = plus(base, radial(a, 0.065 + 0.15 * rand(), h));
       tri(
-        plus(base, radial(a + 1.57, 0.034, 0)),
+        plus(base, radial(a + 1.57, 0.018, 0)),
         blade,
-        plus(base, radial(a - 1.57, 0.034, 0)),
+        plus(base, radial(a - 1.57, 0.018, 0)),
         green,
         0.71 + 0.62 * rand(),
       );
@@ -177,16 +179,52 @@ function cluster(type, seed) {
       }
     }
   }
-  if (type === "Scrub" || type === "Granite") {
-    const rock = type === "Granite";
-    const tint = rock
-      ? [0.318, 0.307, 0.278, 0.84]
-      : [0.088, 0.164, 0.064, 0.63];
-    for (let k = 0; k < (rock ? 3 : 5); k++) {
+  if (type === "Scrub") {
+    // Loose sprays of broad leaves on outward leaning woody stems. Darker
+    // low leaves and lighter, smaller tips break up the silhouette.
+    const wood = [0.134, 0.085, 0.043, 0.06];
+    for (let k = 0; k < 8; k++) {
+      const a = 2.4 * k,
+        spread = 0.09 + 0.27 * rand(),
+        height = 0.3 + 0.38 * rand();
+      const branch = (t) => radial(a, spread * t, height * t - 0.04);
+      tri(
+        plus(branch(0), radial(a + 1.57, 0.013, 0)),
+        branch(1.02),
+        plus(branch(0), radial(a - 1.57, 0.013, 0)),
+        wood,
+      );
+      const leaf = [
+        0.082 + 0.054 * rand(),
+        0.16 + 0.07 * rand(),
+        0.046 + 0.035 * rand(),
+        0.49,
+      ];
+      for (let j = 0; j < 6; j++) {
+        const t = 0.22 + 0.14 * j,
+          b = a + 2.4 * j,
+          base = branch(t);
+        const len = 0.24 - 0.087 * t,
+          mid = plus(base, radial(b, len * 0.61, 0.077));
+        const tip = plus(base, radial(b, len, 0.052 + 0.109 * t));
+        quad(
+          base,
+          plus(mid, radial(b + 1.57, 0.061, -0.016)),
+          tip,
+          plus(mid, radial(b - 1.57, 0.06, -0.022)),
+          leaf,
+          0.56 + 0.84 * t,
+        );
+      }
+    }
+  }
+  if (type === "Granite") {
+    const tint = [0.318, 0.307, 0.278, 0.84];
+    for (let k = 0; k < 3; k++) {
       const a = k * 2.4,
         center = radial(a, k ? 0.3 * rand() + 0.17 : 0, -0.1);
-      const w = (k ? 0.138 + 0.151 * rand() : 0.34) * (rock ? 1.1 : 1.26);
-      const top = w * (rock ? 0.98 : 1.62) * (0.75 + 0.52 * rand());
+      const w = (k ? 0.138 + 0.151 * rand() : 0.34) * 1.1;
+      const top = w * (0.73 + 0.52 * rand());
       const point = plus(center, radial(a, w * 0.38, top));
       const ring = Array.from({ length: 6 }, (_, j) =>
         plus(
@@ -238,7 +276,7 @@ function cluster(type, seed) {
   return geo;
 }
 
-function material(weather, leader) {
+function material(weather, leader, granite) {
   const m = new T.MeshLambertMaterial({
     side: T.DoubleSide,
     vertexColors: true,
@@ -249,7 +287,7 @@ function material(weather, leader) {
     shader.vertexShader =
       `uniform vec4 season;
       uniform vec2 stem;
-      attribute float retention;
+      attribute float retention, reach;
     ` +
       shader.vertexShader
         .replace(
@@ -269,12 +307,30 @@ function material(weather, leader) {
           `
       #include <begin_vertex>
       float d=length(cameraPosition-instanceMatrix[3].xyz);
-      float fade=1.-smoothstep(53.,78.,d);
+      float fade=1.-smoothstep(.54*reach,reach,d);
       transformed*=fade;
       transformed.y*=1.-stem.y*smoothstep(.13,.955,season.w);
     `,
         );
+    if (granite && stoneMap()) {
+      shader.uniforms.chips = stoneMap();
+      shader.vertexShader =
+        "varying vec2 faceUV;\n" +
+        shader.vertexShader.replace(
+          "#include <project_vertex>",
+          `faceUV=(position.xz+position.y*vec2(.41,-.55))*.69+instanceMatrix[3].xz*.27;
+        #include <project_vertex>`,
+        );
+      shader.fragmentShader =
+        "uniform sampler2D chips; varying vec2 faceUV;\n" +
+        shader.fragmentShader.replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+        diffuseColor.rgb *= .29 + 1.28*texture2D(chips,faceUV).g;`,
+        );
+    }
   };
+  m.customProgramCacheKey = () => (granite ? "granite" : "ground-cover");
   return m;
 }
 
@@ -362,7 +418,9 @@ function populate(world, edges, trunks, i, j) {
       r * (0.81 + 0.4 * rand()) * (type === "Sedge" ? 1 + 0.62 * wet : 1);
     const brightness = (0.83 + 0.28 * rand()) * (1 - 0.32 * h.shade);
     if (type === "Deadwood" && nearTrunk(x, y, trunks)) continue;
-    result.push({ x, y, z, type, r, height, angle, brightness });
+    // Stagger the transition across clumps. Larger stems persist farther.
+    const reach = 34 + 49 * (r - 0.67) + 10 * clump;
+    result.push({ x, y, z, type, r, height, angle, brightness, reach });
   }
   return result;
 }
@@ -384,8 +442,16 @@ export function understory(world, models, roads = [], water = []) {
   ]) {
     const mesh = new T.InstancedMesh(
       cluster(name, limit + 1),
-      material(weather, { value: new T.Vector2(seasonal, burial) }),
+      material(
+        weather,
+        { value: new T.Vector2(seasonal, burial) },
+        name === "Granite",
+      ),
       limit,
+    );
+    mesh.geometry.setAttribute(
+      "reach",
+      new T.InstancedBufferAttribute(new Float32Array(limit), 1),
     );
     mesh.name = name;
     mesh.count = 0;
@@ -396,12 +462,19 @@ export function understory(world, models, roads = [], water = []) {
   }
   const m = new T.Object3D(),
     color = new T.Color();
+  const blades = grass(world, weather, rng, (x, y) =>
+    blocked(x, y, masks.get(Math.floor(x / size) + "/" + Math.floor(y / size))),
+  );
+  pools.Sedge.add(blades);
+  const view = new T.Frustum(),
+    matrix = new T.Matrix4(),
+    bounds = new T.Sphere(new T.Vector3(), 6);
   let current = "",
     cache = new Map();
-  root.userData.update = (camera, season, snow) => {
+  root.userData.update = (camera, season, snow, lens) => {
     const x = camera.x,
       y = -camera.z;
-    const active = camera.y - world.grade(x, y) < 79;
+    const active = camera.y - world.grade(x, y) < 84;
     weather.value.set(
       +(season === "spring"),
       +(season === "autumn"),
@@ -415,8 +488,30 @@ export function understory(world, models, roads = [], water = []) {
     if (!active) return;
     const u = Math.floor(x / size),
       v = Math.floor(y / size);
-    if (current === u + "/" + v) return;
-    current = u + "/" + v;
+    // Inflate the frustum enough to reuse the batch across small moves.
+    // Keep placement caches across turns. Culling only affects submission.
+    let key = u + "/" + v;
+    if (lens) {
+      view.setFromProjectionMatrix(
+        matrix.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse),
+      );
+      const e = lens.matrixWorld.elements;
+      key = [
+        x,
+        y,
+        camera.y,
+        16 * e[8],
+        16 * e[9],
+        16 * e[10],
+        16 * lens.aspect,
+        lens.fov,
+      ]
+        .map(Math.round)
+        .join("/");
+    }
+    blades.userData.update(camera, lens && view, key);
+    if (current === key) return;
+    current = key;
     for (const pool of root.children) pool.count = 0;
     const next = new Map();
     for (let i = u - span; i <= u + span; i++)
@@ -427,6 +522,14 @@ export function understory(world, models, roads = [], water = []) {
           populate(world, masks.get(key), trunks.get(key), i, j);
         next.set(key, records);
         for (const p of records) {
+          if (lens) {
+            bounds.center.set(p.x, p.z, -p.y);
+            if (
+              bounds.center.distanceToSquared(camera) > (p.reach + 2) ** 2 ||
+              !view.intersectsSphere(bounds)
+            )
+              continue;
+          }
           const mesh = pools[p.type];
           if (mesh.count >= mesh.instanceMatrix.count) continue;
           m.position.set(p.x, p.z, -p.y);
@@ -435,14 +538,12 @@ export function understory(world, models, roads = [], water = []) {
           m.updateMatrix();
           mesh.setMatrixAt(mesh.count, m.matrix);
           mesh.setColorAt(mesh.count, color.setScalar(p.brightness));
+          mesh.geometry.attributes.reach.setX(mesh.count, p.reach);
           mesh.count++;
         }
       }
     cache = next;
-    for (const mesh of root.children) {
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
+    for (const mesh of root.children) uploadInstances(mesh);
   };
   return root;
 }

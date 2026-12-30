@@ -122,6 +122,52 @@ for (const [x, n, x0, n0, x1, n1] of [
       assert(point.x < x0 || point.x > x1 || -point.z < n0 || -point.z > n1);
     }
 }
+// The viewer passes the lens for culling and the denser near layer. Check
+// that turns and climate changes cannot re-seed the grass or expose a road.
+const lens = new T.PerspectiveCamera(53, 1.75, 0.3, 4000);
+const blades = plants.getObjectByName("Grass blades");
+function look(scene, x, n, az = 0, snow = 0) {
+  lens.position.set(x, world.grade(x, n) + 4, -n);
+  lens.lookAt(x + 12 * Math.sin(az), world.grade(x, n), -n - 12 * Math.cos(az));
+  lens.updateMatrixWorld();
+  scene.userData.update(lens.position, "summer", snow, lens);
+}
+look(plants, -23, 7);
+const grassMatrices = () =>
+  blades.instanceMatrix.array.slice(0, blades.count * 16);
+const grassSnapshot = grassMatrices();
+assert(blades.visible && blades.count > 100 && blades.count <= 9100);
+let count = 0;
+plants.traverseVisible((mesh) => {
+  if (mesh.isInstancedMesh)
+    count += (mesh.count * mesh.geometry.attributes.position.count) / 3;
+});
+assert(count < 100000);
+for (let i = 0; i < blades.count; i++) {
+  blades.getMatrixAt(i, m);
+  point.setFromMatrixPosition(m);
+  assert(Math.abs(point.z + 6) >= 7.2 && Math.abs(point.x + 31) >= 10);
+  assert(Math.abs(point.y - world.grade(point.x, -point.z)) < 1e-4);
+}
+look(plants, -23, 7, Math.PI);
+assert.notDeepEqual(grassMatrices(), grassSnapshot);
+look(plants, -23, 7, 0, 0.6);
+assert(!blades.visible);
+look(plants, -23, 7);
+assert.deepEqual(grassMatrices(), grassSnapshot);
+const frontage = understory(open, {}, [], []);
+look(frontage, 1618, 1032);
+const lawn = frontage.getObjectByName("Grass blades");
+assert(lawn.count > 500);
+for (let i = 0; i < lawn.count; i++) {
+  lawn.getMatrixAt(i, m);
+  point.setFromMatrixPosition(m);
+  const x = point.x,
+    n = -point.z;
+  if (x < 1590 || x > 1641 || n < 1027 || n > 1071) continue;
+  assert(n > 1034 && n < 1046.5 && x > 1609);
+  assert(Math.abs(x - 1616.3 - 0.72 * (n - 1032.64)) > 1.1);
+}
 console.log(
   "Understory verified",
   occupied.size,

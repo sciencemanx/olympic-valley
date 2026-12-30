@@ -188,7 +188,141 @@ function species(x, z, base, height, rand, context) {
   return families.fir;
 }
 
+// Thin blankets settle along a branch ridge. Wider pillows have a second
+// lobe over an adjoining spray. Their hollows expose the lower needles.
+function snowPillows(branches, variant) {
+  const rand = sequence(879 + variant * 477);
+  const positions = [],
+    anchors = [],
+    normals = [],
+    colors = [],
+    index = [];
+  for (const { a, y, tip, length, snow, skirt } of branches) {
+    if (length < 0.211 || rand() > 0.234 + snow * 0.65) continue;
+    const c = Math.cos(a),
+      s = Math.sin(a);
+    const start = 0.295 + 0.33 * rand(),
+      side = (rand() - 0.5) * 0.11;
+    const n = length > 0.45 && rand() < 0.39 ? 2 : 1;
+    for (let lobe = 0; lobe < n; lobe++) {
+      const u = lobe ? start + 0.23 : start;
+      const offset = lobe ? side + (rand() < 0.5 ? -1 : 1) * 0.156 : side;
+      const run = lobe ? 0.115 + 0.078 * rand() : 0.193 + 0.099 * rand();
+      const span = lobe ? 0.081 + 0.051 * rand() : 0.135 + 0.083 * rand();
+      const depth =
+        Math.min(0.014, (0.018 + 0.007 * rand()) * length) * (lobe ? 0.83 : 1);
+      const onset =
+        0.15 + rand() * 0.33 - 0.28 * (snow - 0.52) + (lobe ? 0.033 : 0);
+      // Map longitudinal and lateral distances to the same ridge and
+      // sloping needle fans used in shape(). The center never floats.
+      function point(u, v, h) {
+        return [
+          length * (c * u - s * v),
+          y +
+            (tip - y) * u -
+            (length * skirt * (0.68 - 0.1 * u) * Math.abs(v)) / 0.58 +
+            h,
+          length * (s * u + c * v),
+        ];
+      }
+      const base = point(u, offset, 0);
+      const first = positions.length / 3;
+      function vertex(p, dx, dz, up, tone) {
+        positions.push(...p);
+        anchors.push(...base, onset);
+        normals.push(c * dx - s * dz, up, s * dx + c * dz);
+        colors.push(0.82 * tone, 0.89 * tone, 0.965 * tone);
+      }
+      vertex(point(u, offset, depth), 0, 0, 7, 1);
+      vertex(point(u, offset, -depth * 0.29), 0, 0, -6, 0.3);
+      // Stagger two rings to round off the outline and lower the outside
+      // lip over the needles. The central crest sits over the branch spine.
+      const phase = rand() * 0.62;
+      for (let j = 0; j < 6; j++) {
+        const p = phase + (j * turn) / 6;
+        const x = Math.cos(p),
+          z = Math.sin(p),
+          wobble = 0.82 + 0.33 * rand();
+        const upper = point(
+          u + run * x * 0.71,
+          offset + span * z * 0.61,
+          depth * (0.82 + 0.1 * rand()),
+        );
+        upper[1] = upper[1] * 0.6 + (base[1] + depth) * 0.4;
+        vertex(upper, x * 0.53, z * 0.75, 6, 0.97 + 0.035 * rand());
+        const px = Math.cos(p + 0.49),
+          pz = Math.sin(p + 0.49);
+        const edge = point(
+          u + run * px * wobble,
+          offset + span * pz * wobble,
+          depth * 0.12,
+        );
+        vertex(edge, px * 0.85, pz, -0.5, 0.49 + 0.13 * rand());
+        const next = first + 2 + 2 * ((j + 1) % 6),
+          current = first + 2 + 2 * j;
+        index.push(
+          first,
+          next,
+          current,
+          first + 1,
+          current + 1,
+          next + 1,
+          current,
+          next,
+          current + 1,
+          current + 1,
+          next,
+          next + 1,
+        );
+      }
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  geo.setAttribute("drift", new T.Float32BufferAttribute(anchors, 4));
+  geo.setIndex(index);
+  return geo;
+}
+
+function snowMaterial(climate) {
+  const m = new T.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.forestWeather = climate;
+    shader.vertexShader =
+      `
+      uniform vec4 forestWeather;
+      attribute vec4 drift;
+    ` +
+      shader.vertexShader
+        .replace(
+          "#include <begin_vertex>",
+          `
+      vec3 base=instanceMatrix[3].xyz;
+      float height=instanceMatrix[1].y;
+      float seed=fract(dot(base.xz,vec2(.1737,.2689)));
+      float pack=forestWeather.w+.15*smoothstep(100.,560.,base.y)+.19*(seed-.5);
+      float pile=smoothstep(drift.w-.13,drift.w+.52,pack)*smoothstep(.01,.24,forestWeather.w);
+      float d=distance(cameraPosition,base+vec3(0.,height*.55,0.));
+      float fade=1.-smoothstep(29.,43.,d);
+      vec3 transformed=drift.xyz+(position-drift.xyz)*fade*sqrt(pile);
+    `,
+        )
+        .replace(
+          "#include <project_vertex>",
+          `
+      #include <project_vertex>
+      float reach=length(instanceMatrix[0].xyz);
+      if(distance(cameraPosition.xz,base.xz)<reach*1.15+.55 && cameraPosition.y<base.y+height+.45) gl_Position=vec4(2.,2.,2.,1.);
+    `,
+        );
+  };
+  return m;
+}
+
 function shape(family, variant, lod) {
+  const deposits = [];
   const rand = sequence(10987 + variant * 671);
   const xyz = [],
     rgb = [],
@@ -365,6 +499,7 @@ function shape(family, variant, lod) {
             );
           continue;
         }
+        deposits.push({ a, y, tip, length, snow, skirt });
         for (const sign of [-1, 1]) {
           const wing = (p, drop) =>
             add(p, v(b, sign * length * 0.58, -length * drop));
@@ -433,6 +568,7 @@ function shape(family, variant, lod) {
   ])
     geo.setAttribute(key, new T.Float32BufferAttribute(data, d));
   geo.userData.bareCount = bareCount;
+  if (deposits.length) geo.userData.pillows = snowPillows(deposits, variant);
   geo.computeBoundingSphere();
   return geo;
 }
@@ -483,8 +619,10 @@ function material(climate, texture) {
         vColor.rgb*=vec3(1.)+spring*vec3(.13,.24,.06)+autumn*vec3(.17,-.03,-.14)+winter*vec3(-.04,-.085,.028);
       }
       float localPack = amount + smoothstep(100.,560.,base.y)*.15 + .19*(seed-.5);
-      float powder=localPack*.61+exposure+.115*focus;
-      frost=vec2(smoothstep(.76,1.20,powder)*smoothstep(.0,.22,amount)*smoothstep(0.,.39,exposure),focus);
+      float dCrown=distance(cameraPosition,base+vec3(0.,instanceMatrix[1].y*.55,0.));
+      float relief=1.-smoothstep(29.,43.,dCrown);
+      float powder=localPack*.61+exposure+.115*focus-.033*relief;
+      frost=vec2(smoothstep(.73,1.12,powder)*smoothstep(.0,.22,amount)*smoothstep(0.,.39,exposure),focus);
     `,
         );
     shader.fragmentShader =
@@ -499,7 +637,17 @@ function material(climate, texture) {
           `
       #include <color_fragment>
       vec3 ice=mix(vec3(.38,.48,.58),vec3(.82,.88,.931),frost.y);
-      diffuseColor.rgb=mix(diffuseColor.rgb,ice,frost.x);
+      // Break frost at gaps in the sprays instead of whitening the full sheet.
+      float cover=frost.x;
+      if(cover>0. && vMapUv.y<.45) {
+        vec2 u=vec2(fract(vMapUv.x*4.),vMapUv.y*2.25-.5);
+        float p=(u.y+.044*sin(vMapUv.x*58.))*4.6;
+        float seam=sin(vMapUv.x*80.-u.y*12.)*.145;
+        float roll=1.-smoothstep(.55,.865,abs(p)+seam);
+        float lobe=1.-smoothstep(.64,.93,abs(u.x-.59)*2.+seam);
+        cover=smoothstep(.19,.92,frost.x+(.49*roll*lobe-.092)*smoothstep(.0,.29,frost.x));
+      }
+      diffuseColor.rgb=mix(diffuseColor.rgb,ice,cover);
     `,
         );
   };
@@ -514,6 +662,9 @@ export function forestClimate(root, season, snow) {
     Number(season === "winter"),
     T.MathUtils.clamp(snow, 0, 1),
   );
+  for (const batch of root.userData.batches)
+    if (batch.caps)
+      batch.caps.visible = climate.value.w > 0.01 && batch.caps.count > 0;
   // Trim the geometry itself so that the leafless trees also cast bare shadows.
   for (const geo of deciduous)
     geo.setDrawRange(
@@ -535,6 +686,7 @@ export function forest(peaks, habitat) {
   const group = new T.Group();
   const climate = { value: new T.Vector4() };
   const leafy = material(climate, sprays());
+  const snow = snowMaterial(climate);
   const batches = [],
     deciduous = [];
   const types = Object.values(families);
@@ -542,7 +694,7 @@ export function forest(peaks, habitat) {
     function make(level, variant) {
       const geometry = shape(family, 3 * index + variant, level);
       if (family === families.hardwood) deciduous.push(geometry);
-      const batch = { geometry, level, name: family.label, ids: [] };
+      const batch = { geometry, level, name: family.label, ids: [], close: [] };
       batches.push(batch);
       return batch;
     }
@@ -602,6 +754,7 @@ export function forest(peaks, habitat) {
   const far = distant(centers, sizes, colors, climate, anchor);
   group.userData = {
     climate,
+    snow,
     deciduous,
     far,
     batches,
@@ -621,7 +774,7 @@ export function forest(peaks, habitat) {
 
 function upload(group, batch) {
   const { turns, peaks, sizes, colors, leafy } = group.userData;
-  const count = batch.ids.length;
+  const count = batch.close.length + batch.ids.length;
   let tree = batch.mesh;
   if (!count) {
     if (tree) tree.visible = false;
@@ -630,6 +783,7 @@ function upload(group, batch) {
   if (!tree || count > tree.instanceMatrix.count) {
     if (tree) {
       group.remove(tree);
+      batch.caps?.dispose();
       tree.dispose();
     }
     const capacity = Math.max(16, T.MathUtils.ceilPowerOfTwo(count));
@@ -644,14 +798,37 @@ function upload(group, batch) {
     // All batches are limited to the neighbourhood of the eye. Their
     // changing contents don't need a new bounding volume every refresh.
     tree.frustumCulled = false;
+    if (batch.geometry.userData.pillows) {
+      // The closest trees occupy a contiguous prefix of the same transforms.
+      // Their attached caps ride on that buffer and cost no matrix uploads.
+      const caps = new T.InstancedMesh(
+        batch.geometry.userData.pillows,
+        group.userData.snow,
+        0,
+      );
+      caps.name = "Bough snow";
+      caps.frustumCulled = false;
+      caps.instanceMatrix = tree.instanceMatrix;
+      caps.receiveShadow = true;
+      batch.caps = caps;
+      tree.add(caps);
+    }
     group.add(tree);
     batch.mesh = tree;
+  }
+  if (batch.caps) {
+    batch.caps.count = batch.close.length;
+    batch.caps.visible =
+      batch.close.length > 0 && group.userData.climate.value.w > 0.01;
   }
   tree.count = count;
   tree.visible = true;
   const matrix = new T.Matrix4();
   for (let j = 0; j < count; j++) {
-    const i = batch.ids[j];
+    const i =
+      j < batch.close.length
+        ? batch.close[j]
+        : batch.ids[j - batch.close.length];
     const r = sizes.getY(i),
       width = turns[i * 2 + 1],
       angle = turns[i * 2];
@@ -689,7 +866,7 @@ export function updateForest(trees, target, r, eye) {
   const refresh = anchor.distanceToSquared(view) > 16;
   if (refresh) {
     anchor.copy(view);
-    for (const b of batches) b.ids.length = 0;
+    for (const b of batches) b.ids.length = b.close.length = 0;
     const minX = Math.floor((view.x - meshRange) / tileSize),
       maxX = Math.floor((view.x + meshRange) / tileSize);
     const minZ = Math.floor((view.z - meshRange) / tileSize),
@@ -712,7 +889,9 @@ export function updateForest(trees, target, r, eye) {
               29 * Math.floor(east / 192) + 37 * Math.floor(south / 192),
             ) % 3;
           const detail = d2 < (53 + 0.86 * h) ** 2 ? variant : 3 + variant;
-          choices[sizes.getZ(i)][detail].ids.push(i);
+          const batch = choices[sizes.getZ(i)][detail];
+          // Extra four metres cover the maximum travel before the next refresh.
+          (d2 < 47 ** 2 ? batch.close : batch.ids).push(i);
         }
       }
     for (const batch of batches) upload(trees, batch);
@@ -887,7 +1066,7 @@ function distant(centers, sizes, colors, climate, anchor) {
       float retention=mix(sampleTree.g,.49,overhead);
       if(profile.z>3.5 && forestWeather.z>.5 && abs(x)>.19)discard;
       vec3 needles=mix(foliage,vec3(.12,.079,.045),sampleTree.b);
-      float frost=smoothstep(.36,.95,retention+.61*forestWeather.w)*smoothstep(0.,.32,forestWeather.w);
+      float frost=smoothstep(.415,1.0,retention+.57*forestWeather.w)*smoothstep(0.,.32,forestWeather.w);
       vec3 snow=mix(vec3(.23,.31,.4),vec3(.66,.74,.80),retention);
       vec3 tone=mix(needles,snow,frost)*(.73+.46*(1.-y));
       gl_FragColor=vec4(mix(tone,vec3(.66,.73,.80),shade.w),1.);

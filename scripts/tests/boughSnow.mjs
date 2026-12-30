@@ -1,154 +1,237 @@
 // Pure geometry and material checks, independent of the renderer.
 import assert from "node:assert/strict";
 import * as T from "three";
-import {
-  snowMaterial,
-  snowPillows,
-  smoothPillows,
-} from "../../src/boughSnow.js";
+import { boughDeposits, snowMaterial } from "../../src/boughSnow.js";
 
-const branches = Array.from({ length: 85 }, (_, i) => {
-  const length = 1.11 - i * 0.012,
-    y = 0.18 + i * 0.009;
-  const skirt = [0.132, 0.092, 0.115, 0.158][i % 4];
+const centered = {
+  a: 0.87,
+  y: 0.34,
+  tip: 0.394,
+  length: 1.04,
+  snow: 0.91,
+  skirt: 0.097,
+  tile: 2,
+  width: 0.59,
+};
+const primary = {
+  ...centered,
+  primary: true,
+  x: 0.18 * Math.cos(centered.a),
+  z: 0.18 * Math.sin(centered.a),
+};
+const at = 0.41;
+const twig = {
+  x: primary.x + primary.length * at * Math.cos(primary.a),
+  z: primary.z + primary.length * at * Math.sin(primary.a),
+  y: T.MathUtils.lerp(primary.y, primary.tip, at),
+  a: -0.32,
+  tip: 0.321,
+  length: 0.29,
+  snow: 0.95,
+  skirt: 0.14,
+  tile: 3,
+  width: 0.85,
+};
+const branches = [primary, twig];
+const read = (attr, i) => new T.Vector3().fromBufferAttribute(attr, i);
+function near(actual, expected) {
+  assert(Math.abs(actual - expected) < 2e-6, `${actual} != ${expected}`);
+}
+
+// Project an actual point onto the two printed wings in forest.js. Each
+// occupies +/-0.58 widths and crosses from the central UV to .007 or .993.
+function project(b, p) {
+  const c = Math.cos(b.a),
+    s = Math.sin(b.a);
+  const x = (p.x - (b.x ?? 0)) / b.length,
+    z = (p.z - (b.z ?? 0)) / b.length;
+  const u = x * c + z * s,
+    v = (z * c - x * s) / b.width;
+  assert(u >= 0 && u <= 1 && Math.abs(v) <= 0.58);
   return {
-    a: i * 2.39996,
-    length,
-    skirt,
-    y,
-    tip: y + length * (0.044 - 0.00191 * i),
-    snow: 0.35 + (0.54 * ((i * 239) % 67)) / 67,
+    u,
+    v,
+    atlasU: (u + b.tile) / 4,
+    atlasV: ((0.5 + (v * (0.993 - 0.5)) / 0.58) * 256) / 576,
   };
-});
-const read = (p, i) => new T.Vector3().fromBufferAttribute(p, i);
-function verify(level, variant) {
-  const g = snowPillows(branches, variant, level);
-  const { position: p, normal, color, drift } = g.attributes;
-  assert(g.index.count / 3 <= (level ? 960 : 2000));
-  assert.deepEqual(
-    p.array,
-    snowPillows(branches, variant, level).attributes.position.array,
-  );
+}
+
+function checkSurface(g) {
+  const { position: p, shoot } = g.attributes,
+    ids = g.index.array;
+  const edges = new Map(),
+    used = new Set();
+  let volume = 0;
+  for (let i = 0; i < ids.length; i += 3) {
+    const tri = ids.subarray(i, i + 3);
+    for (let j = 0; j < 3; j++) {
+      const a = tri[j],
+        b = tri[(j + 1) % 3];
+      assert(a < p.count && a !== b);
+      used.add(a);
+      assert.equal(Math.floor(shoot.getX(a)), Math.floor(shoot.getX(b)));
+      const edge = Math.min(a, b) * p.count + Math.max(a, b);
+      // Exactly one incident face per direction, including both end caps.
+      const side = a < b ? 1 : 2,
+        seen = edges.get(edge) ?? 0;
+      assert(!(seen & side), "repeated directed edge");
+      edges.set(edge, seen | side);
+    }
+    const [a, b, c] = Array.from(tri, (j) => read(p, j));
+    assert(new T.Triangle(a, b, c).getArea() > 1e-10);
+    volume += a.dot(b.cross(c)) / 6;
+  }
+  assert(volume > 0);
+  assert.equal(used.size, p.count);
+  for (const directions of edges.values()) assert.equal(directions, 3);
+}
+
+function verify(seed, level) {
+  const g = boughDeposits(branches, seed, level);
+  const { position: p, shoot, drift, normal, color } = g.attributes;
+  const repeat = boughDeposits(branches, seed, level);
+  for (const attr of [p, shoot, drift, normal, color]) {
+    assert.equal(attr.count, p.count);
+    assert(attr.array.every(Number.isFinite));
+  }
+  for (const key of Object.keys(g.attributes))
+    assert.deepEqual(g.attributes[key].array, repeat.attributes[key].array);
+  assert.deepEqual(g.index.array, repeat.index.array);
   assert.notDeepEqual(
     p.array,
-    snowPillows(branches, variant + 1, level).attributes.position.array,
+    boughDeposits(branches, seed + 1, level).attributes.position.array,
   );
   checkSurface(g);
-  if (!level) {
-    const smooth = smoothPillows(g);
-    assert.equal(smooth.index.count, 4 * g.index.count);
-    assert.equal(smooth.attributes.position.count, p.count + g.index.count / 2);
-    assert.deepEqual(
-      smooth.attributes.drift.array.subarray(0, drift.array.length),
-      drift.array,
-    );
-    assert.notDeepEqual(
-      smooth.attributes.position.array.subarray(0, p.array.length),
-      p.array,
-    );
-    checkSurface(smooth);
+  // The leading branch can begin farther down the same radial direction.
+  // Translating its root should not reclassify that bough as a twig.
+  const plain = boughDeposits([centered], seed, level);
+  const spine = plain.attributes.position;
+  for (let i = 0; i < spine.count; i++) {
+    near(p.getX(i), spine.getX(i) + primary.x);
+    near(p.getZ(i), spine.getZ(i) + primary.z);
+    near(p.getY(i), spine.getY(i));
   }
-  const selected = new Map();
-  let lobes = 0;
-  for (let i = 0; i < p.count;) {
-    lobes++;
-    const anchor = read(drift, i);
-    let end = i + 1;
-    while (end < p.count && anchor.equals(read(drift, end))) end++;
-    assert.equal((end - i - 2) % 6, 0);
-    const branch = branches.findIndex(
-      ({ a }) =>
-        Math.abs(anchor.x * Math.sin(a) - anchor.z * Math.cos(a)) < 1e-6,
-    );
-    assert(branch >= 0);
-    const b = branches[branch];
-    const folded = level ? 0.81 * b.length * b.skirt : 0;
-    const u = (p) => (p.x * Math.cos(b.a) + p.z * Math.sin(b.a)) / b.length;
-    const f = u(anchor);
-    assert(f > 0 && f < 1);
-    assert(Math.abs(anchor.y - (b.y + (b.tip - b.y) * f - folded)) < 1e-6);
-    selected.set(branch, drift.getW(i));
-    for (let j = i; j < end; j++) {
-      assert.equal(drift.getW(i), drift.getW(j));
-      assert(Math.abs(read(normal, j).length() - 1) < 1e-5);
+  const footprint = [];
+  for (const b of branches) {
+    let start = 1,
+      end = 0,
+      rootPivot,
+      tipPivot,
+      onset,
+      above = 0,
+      below = 0,
+      left = 0,
+      right = 0;
+    for (let i = 0; i < p.count; i++) {
+      if (
+        Math.floor(shoot.getX(i)) !== b.tile ||
+        Math.abs(shoot.getY(i)) > 1e-6
+      )
+        continue;
+      const u = shoot.getX(i) - b.tile;
+      if (u < start) {
+        start = u;
+        rootPivot = shoot.getZ(i) - b.tile;
+      }
+      if (u > end) {
+        end = u;
+        tipPivot = shoot.getZ(i) - b.tile;
+      }
     }
-    // The continuous crest and keel must straddle the pivot. The affine
-    // scale around that pivot therefore retains contact throughout melt.
-    let k = i + 1;
-    while (k + 6 < end - 1 && u(read(p, k + 6)) < f) k += 6;
-    const t = (f - u(read(p, k))) / (u(read(p, k + 6)) - u(read(p, k)));
-    assert(t > 0 && t < 1);
-    const at = (off) =>
-      T.MathUtils.lerp(p.getY(k + off), p.getY(k + 6 + off), t);
-    assert(at(0) > anchor.y && at(3) < anchor.y);
-    assert(normal.getY(k) > 0 && normal.getY(k + 3) < 0);
-    assert(color.getX(k) > color.getX(k + 3));
-    i = end;
+    for (let i = 0; i < p.count; i++) {
+      if (Math.floor(shoot.getX(i)) !== b.tile) continue;
+      const point = read(p, i),
+        pivot = read(drift, i);
+      const { u, v } = project(b, point),
+        spine = project(b, pivot);
+      near(spine.v, 0);
+      near(pivot.y, T.MathUtils.lerp(b.y, b.tip, spine.u));
+      near(shoot.getW(i), b.length);
+      near(read(normal, i).length(), 1);
+      // The root wing hangs lower than the tip wing. Account for the
+      // diagonal between their triangles when checking vertical support.
+      const lift = (point.y - T.MathUtils.lerp(b.y, b.tip, u)) / b.length;
+      const wing = Math.abs(v) / 0.58;
+      const drop = b.skirt * (0.58 * wing + 0.1 * Math.max(0, wing - u));
+      assert(Math.abs(lift + drop) < 0.15);
+      onset ??= drift.getW(i);
+      assert.equal(drift.getW(i), onset);
+      // The shader contracts each vertex around its own pivot. The atlas
+      // sample must stay on the corresponding needles throughout melt.
+      for (const size of [0, 0.43, 1]) {
+        const uv = project(b, pivot.clone().lerp(point, size));
+        near(
+          0.25 * T.MathUtils.lerp(shoot.getZ(i), shoot.getX(i), size),
+          uv.atlasU,
+        );
+        near(((0.5 + 0.85 * shoot.getY(i) * size) * 256) / 576, uv.atlasV);
+      }
+      left = Math.min(left, v);
+      right = Math.max(right, v);
+      if (Math.abs(v) > 1e-6) continue;
+      // End caps face along the branch. Only test interior sections.
+      if (u < start + 0.1 * (end - start) || u > end - 0.1 * (end - start))
+        continue;
+      assert(Math.abs(lift) < 0.09);
+      if (lift > 0) above++;
+      else below++;
+      assert(normal.getY(i) * Math.sign(lift) > 0.45, "inverted spine normal");
+    }
+    assert(above && below && left < -0.08 && right > 0.08);
+    assert(start < 0.55 && end > 0.75 && onset > -0.5 && onset < 1);
+    assert(tipPivot - rootPivot > 0.2 * (end - start));
+    footprint.push({ start, end, rootPivot, tipPivot, onset });
   }
-  assert.equal(lobes, level ? 40 : 48);
-  assert.equal(selected.size, 40);
-  return selected;
+  return { footprint, triangles: g.index.count / 3 };
 }
 
-// Shoot up and down from each actual melt pivot against its own shell.
-function checkSurface(g) {
-  const { position: p, drift, normal, color } = g.attributes;
-  const hits = new Map();
-  const up = new T.Vector3(0, 1, 0),
-    origin = new T.Vector3(),
-    hit = new T.Vector3(),
-    ray = new T.Ray(origin, up);
-  const indices = g.index.array,
-    edges = new Set();
-  for (let i = 0; i < indices.length; i += 3) {
-    const [a, b, c] = indices.subarray(i, i + 3);
-    const face = new T.Triangle(read(p, a), read(p, b), read(p, c));
-    assert(face.getArea() > 1e-9);
-    origin.fromBufferAttribute(drift, a);
-    const key = origin.toArray().join(",");
-    let bits = hits.get(key) || 0;
-    if (
-      !(bits & 1) &&
-      ray.intersectTriangle(face.a, face.b, face.c, false, hit)
-    )
-      bits |= 1;
-    up.y = -1;
-    if (
-      !(bits & 2) &&
-      ray.intersectTriangle(face.a, face.b, face.c, false, hit)
-    )
-      bits |= 2;
-    up.y = 1;
-    hits.set(key, bits);
-    for (const [u, v] of [
-      [a, b],
-      [b, c],
-      [c, a],
-    ]) {
-      assert(read(drift, u).equals(read(drift, v)));
-      const forward = u * p.count + v,
-        reverse = v * p.count + u;
-      assert(!edges.has(forward));
-      if (!edges.delete(reverse)) edges.add(forward);
-    }
-  }
-  assert.equal(edges.size, 0);
-  for (const [key, bits] of hits)
-    assert.equal(bits, 3, "pivot outside shell at " + key);
-  for (let i = 0; i < p.count; i++) {
-    assert(Math.abs(read(normal, i).length() - 1) < 1e-5);
-    assert(Number.isFinite(read(color, i).length()));
-  }
+for (let seed = 0; seed < 12; seed++) {
+  const [fine, nearby, coarse] = [-1, 0, 1].map((tier) => verify(seed, tier));
+  assert.deepEqual(fine.footprint, nearby.footprint);
+  assert.deepEqual(coarse.footprint, nearby.footprint);
+  assert(
+    fine.triangles > nearby.triangles && nearby.triangles > coarse.triangles,
+  );
+  assert(
+    fine.triangles <= 1200 &&
+      nearby.triangles <= 450 &&
+      coarse.triangles <= 220,
+  );
 }
-
-for (let i = 0; i < 12; i++) assert.deepEqual(verify(0, i), verify(1, i));
-assert.equal(snowPillows([], 0).index.count, 0);
+// A mix of heavily and lightly laden branches must keep the same
+// selection and melt timing even when a level has fewer vertices.
+const mixed = [0.05, 0.29, 0.56, 0.88].map((snow, tile) => ({
+  ...primary,
+  tile,
+  snow,
+}));
+for (let seed = 0; seed < 12; seed++) {
+  const selected = (level) => {
+    const { shoot, drift } = boughDeposits(mixed, seed, level).attributes;
+    const loads = new Map();
+    for (let i = 0; i < shoot.count; i++)
+      loads.set(Math.floor(shoot.getX(i)), drift.getW(i));
+    return loads;
+  };
+  assert.deepEqual(selected(-1), selected(0));
+  assert.deepEqual(selected(0), selected(1));
+}
+assert.equal(boughDeposits([], 0).index.count, 0);
 const climate = { value: new T.Vector4(0, 0, 1, 0.75) };
+const needles = new T.Texture();
 const shader = { ...T.ShaderLib.lambert, uniforms: {} };
-snowMaterial(climate).onBeforeCompile(shader);
+snowMaterial(climate, needles).onBeforeCompile(shader);
 assert.equal(shader.uniforms.forestWeather, climate);
-assert(shader.uniforms.boughPowder.value.generateMipmaps);
-assert(shader.vertexShader.includes("position-drift.xyz"));
+climate.value.w = 0.11;
+assert.equal(shader.uniforms.forestWeather.value.w, 0.11);
+assert.equal(shader.uniforms.needleBed.value, needles);
+const powder = shader.uniforms.boughPowder.value;
+assert(powder.generateMipmaps);
+assert.equal(powder.wrapS, T.RepeatWrapping);
+assert.equal(powder.wrapT, T.RepeatWrapping);
+assert.match(shader.vertexShader, /position\s*-\s*drift\.xyz/);
+assert.match(shader.vertexShader, /shoot\.y/);
+assert.match(shader.fragmentShader, /textureLod\s*\(\s*needleBed/);
 console.log(
-  "Verified 12 bough variants across three tiers, melt pivot containment, closed surfaces and triangle budgets.",
+  "Bough snow verified across 12 seeds and three tiers, including twig placement, UVs during melt, closed shells and live weather bindings.",
 );

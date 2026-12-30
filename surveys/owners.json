@@ -29,7 +29,7 @@
           1057
         ]
       ],
-      "basis": "Approximate driveway axis traced from USDA NAIP 2024, ending at the west apron. Door location unknown."
+      "basis": "The dashed line traces the west apron in the 2024 aerial. The orange Microsoft outline misses part of the east wing and north deck."
     },
     "096-230-036-000": {
       "site": "seven",
@@ -56,7 +56,7 @@
           394
         ]
       ],
-      "basis": "Illustrative approach to the parking area from the west edge of SR 89. Check local traffic movements separately."
+      "basis": "The dashed approach crosses the shared parking area. The orange line is the candidate roof outline. The LiDAR eaves differ along its edges."
     }
   },
   "street": {

@@ -17,9 +17,21 @@
     "facts": [
       "The 1.16 km road has direct connections to Olympic Valley Road, Tiger Tail Road, Trails End, Shoshone Way, Shoshone Court and Painted Rock Court. Forest Glen Road, Victor Drive and Victor Place join through the neighborhood.",
       "Two of the six Winding Creek segments match county maintenance records. The 2013 gate file and resolution describe a partial easement abandonment. The exact current gate position has not been surveyed.",
-      "Near the bend beyond Trails End, a June 2025 panorama shows unstriped asphalt, a narrow paved edge and wooded shoulders. The gate is not visible from this angle."
+      "Four June 2025 Google road cameras cover the approach. At 674 m along the road, a view toward Painted Rock Estates shows two paved passages, central uprights and a private property notice."
     ],
     "sources": [
+      [
+        "Winding Creek mouth · June 2025",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=PRRq8RXqKOUvmUzufVD9Dw&heading=15&pitch=3&fov=90"
+      ],
+      [
+        "Lower street · June 2025",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=zAYyNY1Na-W4B8GjFKgO6w&heading=88&pitch=0&fov=85"
+      ],
+      [
+        "Signed entrance · June 2025",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=EohLEWhbIbgg1k8OxyXuKA&heading=27&pitch=1&fov=63"
+      ],
       [
         "Winding Creek Road · June 2025",
         "https://www.google.com/maps/@?api=1&map_action=pano&pano=6uLSkonKNTBvMnl6cLheWA&heading=49&pitch=0&fov=72"
@@ -36,22 +48,74 @@
         "County-maintained roads",
         "https://services6.arcgis.com/PArfeTGcwA9RGNzN/ArcGIS/rest/services/CountyMaintainedRoads_260921/FeatureServer/29"
       ]
+    ],
+    "views": [
+      [
+        "Street View · junction",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=PRRq8RXqKOUvmUzufVD9Dw&heading=15&pitch=3&fov=90"
+      ],
+      [
+        "Estates entry",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=EohLEWhbIbgg1k8OxyXuKA&heading=27&pitch=1&fov=63"
+      ]
+    ],
+    "sections": [
+      [
+        "Where the pavement changes",
+        "County maintenance matches end at Trails End, about 522 m along the road. The signed entrance camera is another 152 m uphill. No Street View was returned at the Shoshone junction. The creek crossing lies on Olympic Valley Road."
+      ]
     ]
   },
   "painted": {
     "facts": [
       "The county address point lies 4.5 m inside the parcel. Its position is west of the mapped roof. The curved driveway comes up the west side of the house from the court.",
-      "A candidate roof outline covers about 278 m². Within it, the middle 80% of accepted LiDAR cells are 4.15–8.82 m above terrain. These estimates include slope and roof variation.",
-      "The court-facing Street View query returned no panorama. No exterior listing photograph was verified. The plain walls and interpolated roof are provisional."
+      "The first two listing photos show the southwest porch and west garage, then the downhill deck and projecting wing. Two marked aerials corroborate the driveway, roof and lot position. The 21-image gallery accompanies a listing history including Tahoe Sierra MLS 20210679, 20201472 and 20160394.",
+      "Google returned no imagery at three points on the court. Apple Look Around snapped to River Road near Bridge 3 and showed woods. Neither view supplied house details."
     ],
     "sources": [
+      [
+        "Listing gallery · exterior pair and marked aerials",
+        "https://www.trulia.com/home/155-painted-rock-ct-olympic-valley-ca-96146-17704154"
+      ],
+      [
+        "Residential full review",
+        "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=00Y6L&agencyCode=PLACERCO"
+      ],
+      [
+        "Garage electrical record",
+        "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=21CAP&capID2=00000&capID3=00E8G&agencyCode=PLACERCO"
+      ],
+      [
+        "Apple Maps · address pin, no court camera",
+        "https://maps.apple.com/?q=155%20Painted%20Rock%20Ct%2C%20Olympic%20Valley%2C%20CA%2096146"
+      ],
       [
         "County situs record",
         "https://services6.arcgis.com/PArfeTGcwA9RGNzN/ArcGIS/rest/services/Public_Parcels/FeatureServer/0/query?where=Apn%3D%27096-630-017-000%27&outFields=Apn%2CSitusAddressFull&returnGeometry=false&f=pjson"
       ],
       [
         "County permit archive, page 2",
-        "https://www.placerair.org/ArchiveCenter/ViewFile/Item/800#page=2"
+        "https://www.placer.ca.gov/ArchiveCenter/ViewFile/Item/800#page=2"
+      ]
+    ],
+    "views": [
+      [
+        "Listing photos",
+        "https://www.trulia.com/home/155-painted-rock-ct-olympic-valley-ca-96146-17704154"
+      ],
+      [
+        "Garage permit",
+        "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=21CAP&capID2=00000&capID3=00E8G&agencyCode=PLACERCO"
+      ]
+    ],
+    "sections": [
+      [
+        "Roof and terrain",
+        "23,018 LiDAR samples fall inside the parcel. The main ridge reaches about 1,884.7 m and the east wing about 1,883.4 m. The grade falls roughly 2.6 m from the garage apron. The roof outline in Site trace predates the point fit."
+      ],
+      [
+        "Permits",
+        "TCON B112555 is marked done without a reliable date. Garage electrical permit BLD21-04959 was issued December 6, 2021 and is marked complete. The listing reports construction in 2002."
       ]
     ]
   },
@@ -76,6 +140,42 @@
       [
         "County address points",
         "https://services6.arcgis.com/PArfeTGcwA9RGNzN/ArcGIS/rest/services/AddressPoints_LIS/FeatureServer/0"
+      ],
+      [
+        "Store photo",
+        "https://s5.localdatacdn.com/ca/olympic-valley/945879/original/yix59CJ8rH.jpg"
+      ],
+      [
+        "BLD22-04261 · Store identifier",
+        "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=22CAP&capID2=00000&capID3=007AD&agencyCode=PLACERCO"
+      ],
+      [
+        "BLD25-07062 · Reroof",
+        "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=25CAP&capID2=00000&capID3=00AW2&agencyCode=PLACERCO"
+      ],
+      [
+        "BLD25-07981 · Siding",
+        "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=25CAP&capID2=00000&capID3=00C4C&agencyCode=PLACERCO"
+      ]
+    ],
+    "views": [
+      [
+        "Street View · April 2025",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=YL8Oow79Lr6NLA9af7ff8g&heading=329&pitch=1&fov=36"
+      ],
+      [
+        "Store photo",
+        "https://s5.localdatacdn.com/ca/olympic-valley/945879/original/yix59CJ8rH.jpg"
+      ]
+    ],
+    "sections": [
+      [
+        "Roof and frontage",
+        "A fit to four roof planes puts the ridge about 6.6 m above the apron. The photo shows 3041 above the paired doors west of the fascia logo. The service side remains uncertain."
+      ],
+      [
+        "Permit history",
+        "Of 20 parcel records, 14 matched the street address. Six were for 3039 Highway 89. A 2022 filing names store 23009. The completed reroof and issued siding records from 2025 identify the address only. Their scope cannot yet be assigned to this building."
       ]
     ]
   },
@@ -88,6 +188,34 @@
       [
         "Assessor map 96-23",
         "https://placerasrstorage.blob.core.usgovcloudapi.net/asr/ASR/Maps/096/096-23.pdf"
+      ],
+      [
+        "Street View · entrance",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=277&pitch=6&fov=90"
+      ],
+      [
+        "Apple Maps",
+        "https://maps.apple.com/?ll=39.204807,-120.199444&q=Olympic%20Valley%20Road%20at%20River%20Road"
+      ]
+    ],
+    "views": [
+      [
+        "Street View · entrance",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=277&pitch=6&fov=90"
+      ],
+      [
+        "Apple Maps",
+        "https://maps.apple.com/?ll=39.204807,-120.199444&q=Olympic%20Valley%20Road%20at%20River%20Road"
+      ]
+    ],
+    "sections": [
+      [
+        "Two towers",
+        "The October 2022 Google road view and Apple Look Around show a tower on either side of the western approach. The southern tower carries sports panels and a broad lower sign. The north tower carries emblems in a taller grid. The signal islands and overhead arms are visible from River Road. The Apple imagery date was unavailable."
+      ],
+      [
+        "Measured extent",
+        "Two high clusters stand 78.3 m apart on landscaped ground. The crest returns are at 1,884.26 and 1,884.95 m, roughly 20 m above the ground. The panel art, footing details and rear faces are illustrative. The junction surface comes from the 2024 aerial."
       ]
     ]
   },
@@ -104,6 +232,16 @@
       [
         "County bridge discussion",
         "https://www.placer.ca.gov/DocumentCenter/View/103161/12_Wildfire-Archive-PDF#page=18"
+      ]
+    ],
+    "views": [
+      [
+        "Street View · SR 89",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=277&pitch=6&fov=90"
+      ],
+      [
+        "Winding Creek",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=PRRq8RXqKOUvmUzufVD9Dw&heading=15&pitch=3&fov=90"
       ]
     ]
   },
@@ -125,16 +263,28 @@
   },
   "activity": [
     {
+      "title": "07   ·   Entrance towers",
+      "text": "Matched the two tower frames to point clusters on the landscaped sides of the entrance. Checked their bearings from the highway and rejected two lower clusters over pavement. Select Valley entrance for the paired view and individual towers."
+    },
+    {
+      "title": "06   ·   First exterior models",
+      "text": "Published the house, the shop, Winding Creek Road and Painted Rock Court. Open the front, deck and roof views or compare the fitted forms with the original LiDAR samples. Other buildings remain estimated."
+    },
+    {
+      "title": "05   ·   Dossiers reviewed",
+      "text": "Matched lot 17 to the listing gallery and measured gable locations. Confirmed the shop roof, checked the two county permit histories and reconciled 19 neighborhood road segments. Separate builders received each reviewed survey."
+    },
+    {
       "title": "04   ·   Ground imagery",
-      "text": "Verified the 7-Eleven frontage from two April 2025 panoramas. Inspected Winding Creek Road in June 2025 imagery. Painted Rock Court frontage remains unresolved."
+      "text": "Inspected four Google cameras on Winding Creek, two by the store and one at the valley entry. Checked Apple Look Around at the junction and its lack of court coverage."
     },
     {
       "title": "03   ·   LiDAR context",
-      "text": "659 estimated building forms and 36,333 canopy peaks. Direct point samples are available at both address stops. No detailed exterior has passed independent review."
+      "text": "Sampled 659 roof and wall estimates. Direct point samples are available at both address stops. Tower returns that resemble a tree crown are excluded from the conifer layer."
     },
     {
       "title": "02   ·   Neighborhood checks",
-      "text": "Matched both priority addresses to county parcels and assessor pages. Traced the road network and recorded the gate evidence."
+      "text": "Matched the two address points to the parcel and assessor maps. The store marker falls on the shared apron. Lot 17 has a separate address marker near its drive."
     },
     {
       "title": "01   ·   Base terrain",

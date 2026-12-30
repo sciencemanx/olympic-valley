@@ -1,6 +1,6 @@
 # East valley field notes · 30 December 2026
 
-These notes accompany [the site facts and source links](evidence.json). All sites are in the survey stage. Detailed design, independent review and final lot publication remain open. Coordinates below are local east and north metres unless identified as geographic. No images from Maps are stored.
+These notes accompany [the site facts and source links](evidence.json). See the [lot 17 dossier](096-630-017-000.md), [store dossier](096-230-036-000.md), [street survey](streets/winding.md), [tower survey](streets/entrance.md) and [review receipts](../reviews/) for detailed findings and handoffs. Coordinates below are local east and north metres unless identified as geographic. No images from Maps are stored.
 
 ## Winding Creek and its branches
 
@@ -14,7 +14,7 @@ The [2013 report](https://www.placer.ca.gov/DocumentCenter/View/29542/21a-PDF) d
 
 The point crop includes 420,370 filtered returns in 130 × 130 m. Samples in the western/main and smaller eastern roof masses have different levels. The accepted footprint cells span 4.15–8.82 m above terrain between the 10th and 90th percentiles. Roof outline area is not floor area.
 
-[Street View check](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=39.211912,-120.201581&heading=14&pitch=4&fov=75) returned no imagery on the court. The [permit archive](https://www.placerair.org/ArchiveCenter/ViewFile/Item/800#page=2) includes the address. A [listing index](https://www.trulia.com/home/155-painted-rock-ct-155-olympic-valley-ca-96146-2076021011) has an ambiguous unit suffix. No attributable exterior photograph was established. Keep wall finish, fenestration, entry, garage doors and deck geometry unresolved. Do not transfer a neighbor's appearance.
+[Street View check](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=39.211912,-120.201581&heading=14&pitch=4&fov=75) returned no imagery on the court. The [unsuffixed listing](https://www.trulia.com/home/155-painted-rock-ct-olympic-valley-ca-96146-17704154) has 21 images. Its lead and reverse views, plus two marked aerials, confirm the house on lot 17. The separate #155 entry lacks that evidence. Apple Look Around snapped the camera to River Road by Bridge 3 facing a wooded slope, well off the court. Coverage checks and photo observations are in the paired dossier.
 
 ## 096-230-036-000 · 7-Eleven 23009
 
@@ -26,3 +26,6 @@ The [operator](https://www.7-eleven.com/locations/ca/olympic-valley/3041-river-r
 ## Valley entrance and corridor
 
 The River Road junction is (1823.897, 241.992), about 152 m south of the store point. The August 2024 NAIP view shows the western approach spreading into separate movements and a distinct drive farther north. Check dated signal equipment, stop lines, monuments and lane permissions before modeling. The geometric road network does not encode routing or permission. For bridges, compare returns with grade on both banks before defining a deck.
+
+
+The [October 2022 Google panorama](https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=277&pitch=6&fov=90) at 39.204800, −120.199494 faces 277° into the valley from the highway. The two steel lattices carry rings, a short grid of sports pictograms on the south side and a longer grid of emblems on the north. Apple Maps Look Around at the [same intersection](https://maps.apple.com/?ll=39.204807,-120.199444) shows the same distinction and signal islands, with snow on the ground and cones on the pavement. Apple provided no reliable imagery date in this view. Compare permanent elements only. The first two 10 m return clusters fell on turn lanes in the 2024 aerial. The tower survey rejects those candidate positions.

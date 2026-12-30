@@ -3,7 +3,7 @@
     "id": "winding",
     "title": "Winding Creek",
     "type": "Road network",
-    "state": "Surveyed",
+    "state": "Roads modeled",
     "focus": [
       741320,
       4343680
@@ -13,55 +13,70 @@
       51,
       -14
     ],
-    "summary": "Follow Winding Creek Road from Olympic Valley Road past Tiger Tail and Trails End to the Shoshone junction and Painted Rock Court. The upper neighborhood has documented gated access.",
-    "next": "Survey both sides of the maintenance transition, the bridge and gate before modeling surfaces, markings or signs."
+    "summary": "Follow Winding Creek from Olympic Valley Road to Painted Rock Court. The signed entrance is beyond Trails End. Upper access is gated.",
+    "next": "Check branch widths, drive aprons and drainage on the ground. The maintenance change and the signed subdivision entry are distinct places."
   },
   {
     "id": "painted",
     "title": "155 Painted Rock Ct",
     "type": "Residential lot",
-    "state": "Surveyed",
+    "state": "Exterior modeled",
     "apn": "096-630-017-000",
     "address": "155 PAINTED ROCK CT",
     "camera": [
-      86,
-      38,
-      11
+      43,
+      20,
+      -34
     ],
-    "summary": "Lot 17 in Painted Rock Estates, on the north side of the court at Winding Creek. The mapped house and driveway are visible in the 2024 aerial.",
-    "next": "Verify the frontage in independent exterior photos. Recover roof planes and driveway grades, then request a separate dossier review."
+    "summary": "Lot 17 faces the court. The driveway curves to two west garage doors. A porch runs below the south gables, with a lower level exposed downhill.",
+    "next": "Check concealed elevations, porch dimensions and current finishes against additional exterior photographs.",
+    "aim": [
+      1620,
+      1053.5,
+      79.7
+    ]
   },
   {
     "id": "seven",
     "title": "7-Eleven",
     "type": "Store 23009",
-    "state": "Storefront verified",
+    "state": "Exterior modeled",
     "apn": "096-230-036-000",
     "address": "3041 RIVER RD",
     "camera": [
-      110,
-      33,
-      31
+      41,
+      16,
+      25
     ],
-    "summary": "3041 River Road. The store faces south across the parking area. Its signed frontage matches the northern roof on the parcel.",
-    "next": "Measure sign supports and storefront openings. Review the exterior and parking layout before a detailed build."
+    "summary": "The store faces south across the shared parking apron at 3041 River Road. Its address marker lies in the parking lot.",
+    "next": "Find post-2025 work photos and a rear view. Confirm which structure received the recorded siding and roof work.",
+    "aim": [
+      1821,
+      407,
+      65.1
+    ]
   },
   {
     "id": "entrance",
     "title": "Valley entrance",
     "type": "SR 89 junction",
-    "state": "Mapped",
+    "state": "Towers modeled",
     "focus": [
       741823.897,
       4343241.992
     ],
     "camera": [
-      352,
-      44,
-      -54
+      109,
+      15,
+      85
     ],
-    "summary": "Olympic Valley Road meets River Road at State Route 89. The marker is the common node of the county centerlines.",
-    "next": "Measure the lane split and island geometry. Review current controls and monument photographs separately."
+    "summary": "Olympic Valley Road meets SR 89 between two ring-topped towers. The store driveway is a separate turn farther north.",
+    "next": "Measure the island edges, supports and current lane markings. Recheck the tower panels against newer photographs.",
+    "aim": [
+      1786,
+      244,
+      72
+    ]
   },
   {
     "id": "olympic",

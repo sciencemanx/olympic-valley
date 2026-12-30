@@ -1,6 +1,7 @@
 """Rebuild independent layers. Only published assets go under dist."""
 
 import argparse
+import json
 import subprocess
 from pathlib import Path
 from shutil import copyfile
@@ -10,7 +11,7 @@ import estimates
 import mapdata
 import publish
 import terrain
-from geo import OUT
+from geo import OUT, write
 
 
 def ui():
@@ -35,7 +36,13 @@ def ui():
     for p in Path("src").iterdir():
         if p.is_file():
             copyfile(p, OUT / p.name)
-    copyfile("dossiers/evidence.json", OUT / "evidence.json")
+    evidence = json.loads(Path("dossiers/evidence.json").read_text())
+    for site in json.loads(Path("surveys/queue.json").read_text()):
+        key = site["id"]
+        file = Path("dossiers") / (site.get("apn", "streets/" + key) + ".json")
+        if file.exists():
+            evidence[key]["dossier"] = json.loads(file.read_text())
+    write("evidence.json", evidence)
 
 
 if __name__ == "__main__":

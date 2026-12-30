@@ -1,0 +1,46 @@
+{
+  "id": "torch",
+  "date": "2026-12-30",
+  "street": "Olympic Valley Road at SR 89",
+  "frame": "../../surveys/frame.json",
+  "scope": "North Tower of Nations planter on the right when entering from SR 89",
+  "placement": {
+    "fixture": "Dark shallow bowl on splayed open tripod with diagonal bracing",
+    "surfaceCenterENU": [1798.71,278.50,67.59],
+    "towerLocalThreeXYZ": [-0.60,3.49,3.43],
+    "diameterEstimateM": [2.0,2.2],
+    "toleranceM": {"horizontal":0.6,"vertical":0.2},
+    "guidance": "Reuse and align the existing north bowl, legs and any lit display as one assembly.",
+    "confidence": "High on north identity and fixture, moderate on pre-restoration centre, low on exact current dimensions."
+  },
+  "fit": {
+    "units": "metres",
+    "source": "https://usgs-lidar-public.s3.amazonaws.com/CA_SierraNevada_5_2022/ept.json",
+    "nodes": "../../surveys/lidar.json",
+    "north": {"originENU":[1797.53,281.78,64.10],"axisDegreesCCWFromEast":29.82,"count":55,"planSpan":[2.06,2.24],"hullVertices":10,"circleRadius":1.12,"medianZ":67.59},
+    "south": {"originENU":[1774.20,207.05,64.76],"axisDegreesCCWFromEast":109.99,"count":0},
+    "window": {"absAlongMax":1.8,"forwardDepth":[2,5],"relativeHeight":[3.35,3.65]},
+    "method": "All return classes. Rotate into along and forward coordinates per torch.md. Fit a circle by linear least squares to the planar convex hull. Use median Z of the full selection."
+  },
+  "streetViews": {
+    "google": {
+      "pano":"GXQuevR5uzW6FZijzliD_Q","lat":39.204800,"lon":-120.199494,"month":"2022-10",
+      "north":"https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=337&pitch=15&fov=90",
+      "south":"https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=226&pitch=15&fov=90",
+      "observed":"North bowl and tripod without clear visible flame. Separate sports tower partly in shadow."
+    },
+    "apple": {
+      "northPin":"https://maps.apple.com/?ll=39.20514,-120.19972",
+      "southPin":"https://maps.apple.com/?ll=39.204506,-120.200032",
+      "observed":"North dark bowl near bottom rail of seven full emblem rows, pale HOME OF THE 1960 WINTER OLYMPICS lettering on dark blue. No clear plume. South partially occluded by pine.",
+      "limitations":"Search pins only. Camera location, bearing, date and identifiers unavailable."
+    }
+  },
+  "accounts": [
+    {"date":"2002-01-31","url":"https://www.nnbw.com/news/2002/jan/31/the-olympic-flame-still-burns-after-42-years/","finding":"Historical entrance flame at Tower of Nations."},
+    {"date":"2013-10-04","url":"https://www.waymarking.com/waymarks/WMJ723_Celebrating_Our_Olympic_Legacy_Squaw_Valley_CA","finding":"Visitor describes two flames. Present south fixture unverified."},
+    {"date":"2024-10-03","url":"https://blog.palisadestahoe.com/general/whats-new-for-the-24-25-season/","finding":"Resort confirms tower and torch restoration and alternative to fossil fuel burning."},
+    {"date":"2026-02-12","url":"https://majordigest.com/sports/2026/02/12/got-the-winter-olympics-bug-heres-how-to-see-alpine-action-at-tahoe-resorts/","finding":"Winter article still identifies flame with tower entrance."}
+  ],
+  "interpretation": "Permanent north fixture. A lit state is illustrative. No verified schedule, event restriction, technology, flame size or post-restoration survey. No basis for placing a second torch from this fit."
+}

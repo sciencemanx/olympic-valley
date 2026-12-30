@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync, statSync, mkdirSync } from "node:fs";
+import { build as store } from "./lots/096-230-036-000.mjs";
 import { chromium } from "playwright";
 const read = (f) => JSON.parse(readFileSync(f, "utf8"));
 const bytes = (file) => statSync("dist/" + file + ".bin").size;
@@ -18,11 +20,50 @@ assert.equal(
   map.parcelCount,
   new Set(read("dist/parcels.json").map((p) => p.id)).size,
 );
+const sha = (path) =>
+  createHash("sha256").update(readFileSync(path)).digest("hex");
+const evidence = read("dist/evidence.json");
+for (const s of map.sites.filter(
+  (s) => s.apn || ["winding", "entrance"].includes(s.id),
+)) {
+  const key = s.apn || s.id,
+    r = read("reviews/" + key + ".json");
+  assert.equal(r.approved, true);
+  assert.equal(new Set([r.researcher, r.reviewer, r.builder]).size, 3);
+  const base = "dossiers/" + (s.apn || "streets/" + s.id);
+  for (const ext of ["md", "json"])
+    assert.equal(sha(base + "." + ext), r.inputs[ext]);
+  assert.deepEqual(evidence[s.id].dossier, read(base + ".json"));
+}
 for (const s of map.sites.filter((s) => s.apn)) {
   const lot = read("dist/lot/" + s.apn + ".json");
   assert.equal(lot.apn, s.apn);
+  const dir = "dist/lot/" + s.apn + "/",
+    model = read(dir + "model.json");
+  assert.equal(model.object, lot.object);
+  assert.deepEqual(
+    model.levels.map((l) => l.distance),
+    [0, 180, 500, 1400],
+  );
+  for (const l of model.levels) {
+    assert.equal(sha(dir + l.file), l.sha256);
+    assert.equal(statSync(dir + l.file).size, l.bytes);
+  }
   assert(est.priority.some((r) => r.id === lot.object));
   assert.equal(bytes(s.id), est[s.id] * 8);
+}
+// Two independently transformed panels use the same red face material.
+// A merge keyed only on material loses the diagonal on the highway sign.
+for (const lod of [0, 1, 2]) {
+  const model = store({ grade: () => 62, lod });
+  for (const name of ["Fascia sign", "Highway sign"]) {
+    const panel = model.getObjectByName(name);
+    const slash = panel.children.filter(
+      (o) => o.material.color.getHex() === 0xcd1434,
+    );
+    assert.equal(slash.length, 1);
+    assert.equal(slash[0].geometry.attributes.position.count, 9);
+  }
 }
 const n = terrain.n,
   base = values("base");
@@ -89,6 +130,12 @@ try {
     await settle();
     await p.screenshot({ path: "work/qa/" + id + ".jpg", quality: 91 });
   };
+  const waitLod = async (id, lod) =>
+    p.waitForFunction(
+      ([id, lod]) => document.body.dataset[id] === String(lod),
+      [id, lod],
+      { timeout: 12000 },
+    );
   await go("winding");
   console.log(
     "Time from navigation in ms",
@@ -102,10 +149,47 @@ try {
     await click("nav button[data-place=" + s.id + "]");
     assert.equal(await p.locator("#inspector h3").textContent(), s.title);
     assert(p.url().endsWith("#" + s.id));
+    if (s.apn) await waitLod(s.id, 0);
     await capture(s.id);
     await click('#inspector button:has-text("Evidence")');
     assert((await p.locator("dialog").innerText()).includes("Open work"));
+    if (evidence[s.id].dossier) {
+      await click("dialog details summary");
+      assert(
+        (await p.locator("dialog details").innerText()).includes(
+          "Observed evidence",
+        ),
+      );
+      assert((await p.locator("dialog details a").count()) >= 2);
+    }
     await click("#close");
+    if (evidence[s.id].dossier) {
+      const views = await p.locator(".viewpoints button").all();
+      assert.equal(views.length, 3);
+      for (const v of views) {
+        await v.click();
+        await capture(s.id + "-" + (await v.innerText()));
+      }
+      await click("#home");
+      await settle();
+    }
+    if (s.apn) {
+      for (const [level, steps] of [
+        [1, 3],
+        [2, 2],
+        [3, 2],
+      ]) {
+        for (let i = 0; i < steps; i++) {
+          await click("#minus");
+          await settle();
+        }
+        await waitLod(s.id, level);
+        await capture(s.id + "-lod" + level);
+      }
+      await click("#home");
+      await waitLod(s.id, 0);
+    }
+    console.log("Verified " + s.id);
     if (s.apn) {
       assert((await p.locator("#inspector").innerText()).includes(s.apn));
       await click('#inspector button:has-text("Site trace")');
@@ -144,6 +228,9 @@ try {
     await b.click();
   }
   await go("painted");
+  await waitLod("painted", 0);
+  await click("#flat");
+  await settle();
   await p.mouse.move(853, 459);
   await p.locator("#tip").waitFor({ state: "visible", timeout: 4000 });
   assert((await p.locator("#tip").innerText()).includes("155 Painted Rock"));
@@ -153,6 +240,8 @@ try {
     await p.locator("#inspector h3").textContent(),
     "155 Painted Rock Ct",
   );
+  await click("#home");
+  await settle();
   await p.mouse.move(815, 580);
   await p.mouse.down();
   await p.mouse.move(910, 612, { steps: 4 });
@@ -167,9 +256,17 @@ try {
   await capture("mobile");
   await click("#collapse");
   await click("nav [data-place=painted]");
+  await waitLod("painted", 0);
   await capture("mobile-house");
   await click("#collapse");
   await capture("mobile-panel");
+  assert.equal(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+  await click("nav [data-place=entrance]");
+  await capture("mobile-entrance");
+  await click("#collapse");
   assert.equal(
     await p.evaluate(() => document.documentElement.scrollWidth),
     390,

@@ -1,0 +1,185 @@
+{
+  "portal": "https://aca-prod.accela.com/PLACERCO/Cap/CapHome.aspx?module=Building&TabName=Building",
+  "queries": {
+    "096-630-017-000": [
+      "BLD21-04959",
+      "TCON B112555"
+    ],
+    "155 PAINTED ROCK": [
+      "BLD21-04959",
+      "TCON B112555"
+    ],
+    "096-230-036-000": [
+      "BLD26-06978",
+      "BLD25-07981",
+      "BLD25-07062",
+      "BLD22-04261",
+      "0300 53910.14",
+      "0200 46992.12",
+      "0300 43894.11",
+      "0300 43336.11",
+      "514392",
+      "0300 39534.10",
+      "TCON B97745",
+      "TCON 43093",
+      "TCON D-99218",
+      "TCON 12135",
+      "TCON 18342",
+      "TCON 55856",
+      "TCON 71360",
+      "TCON 79816",
+      "TCON B99664",
+      "TCON B-116574"
+    ],
+    "3041 RIVER": [
+      "BLD26-06978",
+      "BLD25-07981",
+      "BLD25-07062",
+      "BLD22-04261",
+      "0300 53910.14",
+      "0300 43336.11",
+      "TCON 79816",
+      "TCON 71360",
+      "TCON 55856",
+      "TCON 18342",
+      "TCON 12135",
+      "TCON 43093",
+      "TCON B97745",
+      "TCON B-116574"
+    ]
+  },
+  "records": {
+    "BLD21-04959": {
+      "indexDate": "08/18/2021",
+      "address": "155 PAINTED ROCK CT",
+      "status": "Construction Complete",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=21CAP&capID2=00000&capID3=00E8G&agencyCode=PLACERCO"
+    },
+    "TCON B112555": {
+      "indexDate": null,
+      "address": "155 PAINTED ROCK CT",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=00Y6L&agencyCode=PLACERCO"
+    },
+    "BLD26-06978": {
+      "indexDate": "09/30/2026",
+      "address": "3041 RIVER RD",
+      "status": "Awaiting Payment",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=26CAP&capID2=00000&capID3=009SO&agencyCode=PLACERCO"
+    },
+    "BLD25-07981": {
+      "indexDate": "12/03/2025",
+      "address": "3041 RIVER RD",
+      "status": "Issued",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=25CAP&capID2=00000&capID3=00C4C&agencyCode=PLACERCO"
+    },
+    "BLD25-07062": {
+      "indexDate": "10/21/2025",
+      "address": "3041 RIVER RD",
+      "status": "Construction Complete",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=25CAP&capID2=00000&capID3=00AW2&agencyCode=PLACERCO"
+    },
+    "BLD22-04261": {
+      "indexDate": "07/12/2022",
+      "address": "3041 RIVER RD",
+      "status": "Expired",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=22CAP&capID2=00000&capID3=007AD&agencyCode=PLACERCO"
+    },
+    "0300 53910.14": {
+      "indexDate": "01/22/2014",
+      "address": "3041 RIVER RD",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=14HIS&capID2=00000&capID3=04N17&agencyCode=PLACERCO"
+    },
+    "0200 46992.12": {
+      "indexDate": "08/02/2012",
+      "address": "3039 HIGHWAY 89",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=12HIS&capID2=00000&capID3=04CU0&agencyCode=PLACERCO"
+    },
+    "0300 43894.11": {
+      "indexDate": "10/19/2011",
+      "address": "3039 HIGHWAY 89",
+      "status": "Expired",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=11HIS&capID2=00000&capID3=04D90&agencyCode=PLACERCO"
+    },
+    "0300 43336.11": {
+      "indexDate": "09/12/2011",
+      "address": "3041 RIVER RD",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=11HIS&capID2=00000&capID3=047LT&agencyCode=PLACERCO"
+    },
+    "514392": {
+      "indexDate": "09/09/2011",
+      "address": "3039 HIGHWAY 89",
+      "status": "OPEN",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=11HIS&capID2=00000&capID3=047SS&agencyCode=PLACERCO"
+    },
+    "0300 39534.10": {
+      "indexDate": "10/13/2010",
+      "address": "3039 HIGHWAY 89",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=10HIS&capID2=00000&capID3=043JI&agencyCode=PLACERCO"
+    },
+    "TCON B97745": {
+      "indexDate": null,
+      "address": "3041 RIVER RD",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=01DE1&agencyCode=PLACERCO"
+    },
+    "TCON 43093": {
+      "indexDate": null,
+      "address": "3041 RIVER RD",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=01DE0&agencyCode=PLACERCO"
+    },
+    "TCON D-99218": {
+      "indexDate": null,
+      "address": "3039 HIGHWAY 89",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=00YZ5&agencyCode=PLACERCO"
+    },
+    "TCON 12135": {
+      "indexDate": null,
+      "address": "3041 RIVER RD",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=00YZ4&agencyCode=PLACERCO"
+    },
+    "TCON 18342": {
+      "indexDate": null,
+      "address": "3041 RIVER RD",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=00YZ3&agencyCode=PLACERCO"
+    },
+    "TCON 55856": {
+      "indexDate": null,
+      "address": "3041 RIVER RD",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=00YZ2&agencyCode=PLACERCO"
+    },
+    "TCON 71360": {
+      "indexDate": null,
+      "address": "3041 RIVER RD",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=00Y13&agencyCode=PLACERCO"
+    },
+    "TCON 79816": {
+      "indexDate": null,
+      "address": "3041 RIVER RD",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=00Y12&agencyCode=PLACERCO"
+    },
+    "TCON B99664": {
+      "indexDate": null,
+      "address": "3039 HIGHWAY 89",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=056Q4&agencyCode=PLACERCO"
+    },
+    "TCON B-116574": {
+      "indexDate": null,
+      "address": "3041 RIVER RD",
+      "status": "DONE",
+      "link": "https://aca-prod.accela.com/PLACERCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=00HIS&capID2=00000&capID3=04UIA&agencyCode=PLACERCO"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "entrance",
+  "approved": true,
+  "stage": "Approved for twin tower study",
+  "date": "2026-12-30",
+  "researcher": "entrance_survey",
+  "builder": "entrance_build",
+  "reviewer": "lead",
+  "researchCommit": "786e80a",
+  "inputs": {
+    "md": "556e2b2dda220a716b701692dffebeb75a668f8347354806022b41ca0f9f3480",
+    "json": "12bcecbf40a7dce4d2621643d4b9d3a297319ee6982c52a4b1a8fb11e21c4583"
+  },
+  "review": "Independently clipped raw returns in a 12 m square at each site. Crest levels 84.26 and 84.95, camera bearings 331.49 and 233.17 degrees. Frames, panel arrangement and ring silhouettes agree with Google and Apple road views. Preserve uncertainty in panel designs, exact footings, pavement and signals. Exclude earlier candidates over turn lanes."
+}

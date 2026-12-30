@@ -1,4 +1,4 @@
-import { farSnow } from "./snow.js";
+import { farSnow, snowOptics } from "./snow.js";
 import * as T from "three";
 
 // The same periodic field is shared by all patches. Store the smooth spectrum,
@@ -217,6 +217,8 @@ vec3 landscapeColor() {
   ground=mix(ground,asphalt,edge);
   vec3 water = mix(vec3(.042,.153,.163),vec3(.09,.236,.215),.42+cluster.b+.35*tuft.r);
   float snow = terrainClimate.w;
+  float shade = 1. - (.42-.16*snow)*mask.r;
+  ground*=shade;
   if(snow > .0001) {
     // Local north is -Z. Higher ground and sheltered north-facing slopes
     // retain more snow while steep rock sheds it and pavement stays darker.
@@ -231,7 +233,7 @@ vec3 landscapeColor() {
     float pack = smoothstep(.285,.63,load)*smoothstep(0.,.105,snow)*(1.-.7*cliff*cliff);
     float treeline = forest*smoothstep(130.,530.,viewRange);
     vec3 powder = mix(vec3(.556,.676,.837),vec3(.853,.882,.91),.61+.42*n.z+.22*cluster.g);
-    powder *= (1.-.07*cliff-.068*cleared-.22*treeline)*(1.+.052*tuft.a+.049*cluster.r+.03*fine.r);
+    powder *= shade*(1.-.07*cliff-.068*cleared-.22*treeline)*(1.+.052*tuft.a+.049*cluster.r+.03*fine.r);
     // Nearby snow is a separate displaced surface. Its holes expose
     // the earth below, especially the wet patches during a thaw.
     if(bakingReady){
@@ -242,14 +244,21 @@ vec3 landscapeColor() {
       float blend=smoothstep(.0,.083,min(border.x,border.y));
       depth=mix(depth,dot(texture2D(eastDepth,regional),stormWeights),blend);
       float spread=smoothstep(.014,.141,depth+.065*tuft.a);
-      pack=spread*(1.-.47*cliff*cliff)*smoothstep(125.,210.,viewRange);
+      // Cover the receiver before the displaced surface recedes. Match its
+      // color and canopy shading through the overlap, then gradually bring
+      // back the broad slope and treeline tones of the regional terrain.
+      float distant=smoothstep(240.,850.,viewRange);
+      float settled=smoothstep(.015,.028,depth);
+      pack=mix(settled,spread*(1.-.47*cliff*cliff),distant)*smoothstep(125.,155.,viewRange);
+      vec3 layer=snowTint(snowSoftness(depth))*snowShade(mask.rg);
+      powder=mix(layer,powder,distant);
     }
     ground *= 1.-.24*max(0.,-storm)*smoothstep(.01,.23,snow)*(.52+.48*wet);
     ground = mix(ground,powder,pack);
     groundBump*=1.-pack;
     water = mix(water,vec3(.09,.187,.213),snow*.65);
   }
-  return mix(ground,water,mask.b) * (1. - (.42-.16*snow)*mask.r);
+  return mix(ground,water*shade,mask.b);
 }
 `;
 
@@ -304,6 +313,7 @@ export function terrainMaterial(
         terrainNormal = normal;`,
       );
     shader.fragmentShader =
+      snowOptics +
       landscape +
       shader.fragmentShader
         .replace(

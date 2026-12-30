@@ -92,7 +92,7 @@ uniform vec4 window0,window1,window2,window3;
 uniform vec2 originXZ;
 uniform vec4 snowChannel;
 varying vec3 ovSnowXYZ;
-varying vec3 ovSnowShape;
+varying vec4 ovSnowShape;
 float terrainSample(int id){
  return float(texelFetch(snowHeights,ivec2(id%2048,id/2048),0).x)*.02-100.;
 }
@@ -125,11 +125,23 @@ float snowDepth(vec2 p){
 }
 float levelAt(vec2 p){return localElevation(p)+snowDepth(p);}
 `;
+// Both surfaces must use the same snow at the handoff. The simulated
+// thickness measures the material, independently of geometric level of detail.
+export const snowOptics = /* glsl */ `
+float snowSoftness(float depth){
+  return smoothstep(.028,.20,depth);
+}
+vec3 snowTint(float softness){
+  return mix(vec3(.371,.464,.571),vec3(.718,.794,.894),softness);
+}
+float snowShade(vec2 cover){
+  return 1.-.265*cover.r-.078*cover.g;
+}
+`;
 const fragment = /* glsl */ `
 varying vec3 ovSnowXYZ;
-varying vec3 ovSnowShape;
+varying vec4 ovSnowShape;
 uniform sampler2D woodCover;
-uniform vec3 snowEye;
 float snowy(vec2 f){
  vec3 v=fract(f.xyx*.1031);
  v+=dot(v,v.yzx+33.33);
@@ -205,19 +217,20 @@ export async function snowSurface(world) {
      float baseY=localElevation(wp);
      float radius=distance(cameraPosition,vec3(wp.x,baseY,wp.y));
      float influence=1.-smoothstep(135.,229.,radius);
-     float depth=snow*influence;
-     depth+=rutChange(treads(wp),depth);
+     float depth=snow+rutChange(treads(wp),snow);
+     float raised=depth*influence;
      float delta=max(.19,position.y*.94);
      vec2 off=vec2(delta,0.);
      float l=levelAt(wp-off),r=levelAt(wp+off),b=levelAt(wp-off.yx),t=levelAt(wp+off.yx);
      vec3 objectNormal=normalize(vec3(l-r,2.*delta,b-t));
-     ovSnowShape=vec3(depth,clamp((l+r+b+t-4.*(baseY+snow))/delta,-1.,1.),radius);
-     ovSnowXYZ=vec3(wp.x,baseY+depth-.015,wp.y);
+     ovSnowShape=vec4(depth,clamp((l+r+b+t-4.*(baseY+snow))/delta,-1.,1.),radius,raised);
+     ovSnowXYZ=vec3(wp.x,baseY+raised-.015,wp.y);
    `,
         )
         .replace("#include <begin_vertex>", "vec3 transformed=ovSnowXYZ;");
     s.fragmentShader =
       treadGLSL +
+      snowOptics +
       fragment +
       s.fragmentShader
         .replace(
@@ -225,27 +238,28 @@ export async function snowSurface(world) {
           `
       float d=ovSnowShape.x;
       vec2 p=ovSnowXYZ.xz;
-      if(d<.021||p.x< -8000.||p.x>2500.||p.y< -4000.||p.y>2750.)discard;
+      if(ovSnowShape.w<.021||p.x< -8000.||p.x>2500.||p.y< -4000.||p.y>2750.)discard;
       vec3 cover=texture2D(woodCover,(vec2(8000.,2750.)+vec2(p.x,-p.y))/vec2(10500.,6750.)).rgb;
       if(cover.b>.47)discard;
-      float crest=ovSnowShape.y;
+      float closeDetail=1.-smoothstep(95.,180.,ovSnowShape.z);
+      float crest=ovSnowShape.y*closeDetail;
       float hollow=smoothstep(.015,.66,crest);
       float ridge=smoothstep(.01,.67,-crest);
-      float soften=smoothstep(.028,.20,d);
-      float pattern=granules(p*.74+ovSnowXYZ.y*.38)-.5;
-      vec3 ice=mix(vec3(.371,.464,.571),vec3(.718,.794,.894),soften);
+      float soften=snowSoftness(d);
+      float pattern=closeDetail > 0. ? granules(p*.74+ovSnowXYZ.y*.38)-.5 : 0.;
+      vec3 ice=snowTint(soften);
       ice=mix(ice,vec3(.415,.555,.733),hollow*.61);
       ice=mix(ice,vec3(.92,.94,.947),.27*ridge);
-      ice*=1.-.265*cover.r-.078*cover.g;
+      ice*=snowShade(cover.rg);
       vec2 sastrugi=mat2(.82,.57,-.57,.82)*p;
       float detail=1.-smoothstep(30.,95.,ovSnowShape.z);
-      float relief=(granules(sastrugi*vec2(1.8,7.)+pattern)-.5);
+      float relief=detail > 0. ? granules(sastrugi*vec2(1.8,7.)+pattern)-.5 : 0.;
       vec3 track=treads(p);
       ice=mix(ice,vec3(.168,.238,.326),track.r*(.59-.26*soften));
       ice*=1.-.17*track.g;
       ice+=.084*track.b;
       float ridgeSurface=relief+5.*(-track.r+.21*track.b);
-      diffuseColor.rgb=ice*(1.+.063*pattern+.062*detail*relief);
+      diffuseColor.rgb=ice*(1.+.063*pattern*closeDetail+.062*detail*relief);
    `,
         )
         .replace(

@@ -132,6 +132,7 @@ if __name__ == "__main__":
         list(pool.map(download, files))
     nodes = json.loads(Path("surveys/lidar.json").read_text())
     nodes.update(json.loads(Path("surveys/roof-nodes.json").read_text()))
+    nodes.update(json.loads(Path("surveys/canopy-nodes.json").read_text()))
     clouds = {k + ".laz": URL + "ept-data/" + k + ".laz" for k in nodes}
     tiles.update(clouds)
     with ThreadPoolExecutor(6) as pool:

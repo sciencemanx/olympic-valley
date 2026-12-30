@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import canopy
 import numpy as np
 import rasterio.features
 import shapely as sh
@@ -57,6 +58,7 @@ def publish():
         )
     x, y, heights, widths = x[keep], y[keep], heights[keep], widths[keep]
     trees = np.c_[x - E, grade(x, y) - 0.6, N - y, heights, widths]
+    trees = canopy.extend(trees, polygons, stats)
     trees.astype("<f4").tofile(OUT / "trees.bin")
     stats["peaks"] = len(trees)
     write("estimates.json", stats)

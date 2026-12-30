@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 from shutil import copyfile
 
+import canopy
 import cloud
 import estimates
 import landcover
@@ -56,6 +57,7 @@ if __name__ == "__main__":
         "terrain": terrain.publish,
         "map": mapdata.publish,
         "cloud": cloud.prepare,
+        "canopy": canopy.sample,
         "samples": roof_samples.prepare,
         "estimates": estimates.publish,
         "cover": landcover.publish,

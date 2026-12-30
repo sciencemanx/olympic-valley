@@ -108,6 +108,7 @@ export class Terrain {
       tile.mesh.geometry.dispose();
     }
     const mesh = new T.Mesh(geo, mat);
+    mesh.receiveShadow = true;
     Object.assign(tile, { mesh, h, n });
     this.scene.add(mesh);
   }

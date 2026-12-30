@@ -606,3 +606,38 @@ dialog section > div {
     transition: none;
   }
 }
+.viewpoints {
+  display: flex;
+  gap: 3px;
+  margin-top: 10px;
+  padding: 3px;
+  background: #e4ede6;
+  border-radius: 9px;
+}
+.viewpoints button {
+  flex: 1;
+  padding: 5px;
+  font-size: 11px;
+  color: #204b42;
+  border-radius: 7px;
+}
+.viewpoints button:hover,
+.viewpoints button:focus {
+  background: #fff;
+}
+
+dialog details {
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+  margin: 16px 0;
+}
+dialog summary {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--green);
+  cursor: pointer;
+}
+dialog a {
+  display: inline-block;
+  margin: 4px 0;
+}

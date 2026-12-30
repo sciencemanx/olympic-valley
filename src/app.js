@@ -1,3 +1,5 @@
+import { entrance } from "./entrance.js";
+import { winding } from "./winding.js";
 import { lots } from "./lots.js";
 import { streets } from "./streets.js";
 import * as T from "three";
@@ -13,7 +15,42 @@ const scene = new T.Scene(),
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setClearColor(0xffffff, 0);
 const sun = new T.DirectionalLight(0xfff1d7, 2.1);
-sun.position.set(-0.55, 0.9, 0.55);
+const sunshine = new T.Vector3(-0.52, 0.93, 0.61)
+  .normalize()
+  .multiplyScalar(105);
+sun.position.copy(sunshine);
+scene.add(sun.target);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+sun.shadow.mapSize.set(1536, 1536);
+Object.assign(sun.shadow.camera, {
+  left: -46,
+  right: 46,
+  bottom: -46,
+  top: 46,
+  near: 5,
+  far: 200,
+});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.normalBias = 0.038;
+sun.shadow.bias = -0.00007;
+sun.shadow.radius = 2;
+sun.shadow.intensity = 0.72;
+let forcedParcels = false,
+  aimHeight = 2;
+const viewScale = () =>
+  w < 700
+    ? Math.max(
+        1,
+        Math.min(2.45, ((active.id === "entrance" ? 1.03 : 0.94) * h) / w),
+      )
+    : Math.min(1.45, Math.max(1, (1.22 * h) / (w - 330)));
+const inspectView = (r) =>
+  r < (active?.id === "entrance" ? 300 : 125) &&
+  !pointMode &&
+  !route &&
+  controls.getPolarAngle() > 0.58;
+const parcelsOn = (r) => state.parcels && (!inspectView(r) || forcedParcels);
 scene.add(sun, new T.HemisphereLight(0xe7f3ff, 0xc0b6a3, 1.7));
 scene.fog = new T.FogExp2(0xcbdce0, 0.000046);
 const controls = new OrbitControls(camera, canvas);
@@ -42,6 +79,7 @@ let w,
   queued = false,
   flight,
   updateLots,
+  windingMesh,
   pointMode = false,
   pointObject,
   panels,
@@ -211,14 +249,22 @@ function detail() {
       () => {
         route = !route;
         if (route) {
-          const [x, y] = a.id === "painted" ? a.center : a.xy;
+          const [x, y] = a.aim || a.xy;
           pose(
             new V(x, world.grade(x, y), -y),
             a.id === "painted" ? 92 : 150,
             0,
             0.001,
           );
-        } else face(a.camera[2] * rad, (90 - a.camera[1]) * rad, a.camera[0]);
+        } else {
+          const [e, n, z] = a.aim;
+          pose(
+            new V(e, z, -n),
+            a.camera[0],
+            a.camera[2] * rad,
+            (90 - a.camera[1]) * rad,
+          );
+        }
         detail();
         request();
       },
@@ -236,6 +282,54 @@ function detail() {
       link.rel = "noopener noreferrer";
       link.textContent = title + " ↗";
       line.append(link);
+    }
+  }
+  if (a.id === "entrance") {
+    const bar = add("div", "", "viewpoints");
+    for (const [label, aim, dist, angle, tilt] of [
+      ["Junction", a.aim, a.camera[0], a.camera[2], a.camera[1]],
+      ["North", [1797.53, 281.78, 74.1], 38, 30, 10],
+      ["South", [1774.2, 207.05, 74.76], 38, 110, 10],
+    ]) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.onclick = () => {
+        const [e, n, z] = aim;
+        aimHeight = z - world.grade(e, n);
+        pose(
+          new V(e, z, -n),
+          dist * viewScale(),
+          angle * rad,
+          (90 - tilt) * rad,
+        );
+      };
+      bar.append(b);
+    }
+  }
+  if (a.apn && !route && !pointMode) {
+    const bar = add("div", "", "viewpoints");
+    for (const [label, angle, tilt, dist] of [
+      ["Front", a.camera[2], a.camera[1], a.camera[0]],
+      [
+        a.id === "painted" ? "Deck" : "Highway",
+        a.id === "painted" ? 155 : 73,
+        19,
+        43,
+      ],
+      ["Roof", 0, 73, 51],
+    ]) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.onclick = () => {
+        const [e, n, z] = a.aim;
+        pose(
+          new V(e, z, -n),
+          dist * viewScale(),
+          angle * rad,
+          (90 - tilt) * rad,
+        );
+      };
+      bar.append(button);
     }
   }
   if (["winding", "olympic", "painted"].includes(a.id)) {
@@ -294,6 +388,33 @@ function detail() {
     }
     input.oninput = follow;
     input.onpointerdown = follow;
+    if (a.id === "winding") {
+      const row = add("div", "", "viewpoints");
+      for (const [label, metres, heading] of [
+        ["Mouth", 4, 15],
+        ["Estates", 674, 27],
+        ["Court", 1102, 69],
+      ]) {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = () => {
+          input.value = Math.round(
+            (metres / record.length) * (profile.length - 1),
+          );
+          follow();
+          const [e, n] = station;
+          const bearing = heading * rad;
+          const x = e + Math.sin(bearing) * 12,
+            y = n + Math.cos(bearing) * 12;
+          station = null;
+          if (label === "Court") {
+            pose(new V(1616, 79, -1033), 48, -47 * rad, 58 * rad);
+          } else
+            pose(new V(x, world.grade(x, y) + 1, -y), 30, -bearing, rad * 73);
+        };
+        row.append(b);
+      }
+    }
   }
 }
 function choose(id, snap = false) {
@@ -302,14 +423,16 @@ function choose(id, snap = false) {
   route = false;
   $("#tip").hidden = true;
   active = a;
+  forcedParcels = false;
+  aimHeight = a.id === "entrance" ? 8 : 2;
   selection = parcelData.find((p) => p.id === a.apn);
   toggleScan(false);
-  const [x, y] = a.id === "painted" ? a.center : a.xy;
+  const [x, y, up] = a.aim || a.xy;
   const [r, tilt, angle] = a.camera;
-  const center = new V(x, world.grade(x, y) + (a.apn ? 3 : 0), -y);
+  const center = new V(x, up ?? world.grade(x, y), -y);
   pose(
     center,
-    r * (w < 700 ? 1.36 : Math.min(1.45, Math.max(1, (1.22 * h) / (w - 330)))),
+    Math.min(13450, r * viewScale()),
     angle * rad,
     (90 - tilt) * rad,
     snap,
@@ -342,6 +465,48 @@ function dialog(which) {
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     box.append(document.createElement("br"));
+  }
+  function dossier(item) {
+    const d = item.dossier;
+    if (!d) return;
+    const part = document.createElement("details");
+    const label = document.createElement("summary");
+    label.textContent = "Full survey and source register";
+    part.append(label);
+    for (const [heading, records] of [
+      ["Observed evidence", d.observations],
+      [
+        "Measurements and estimates",
+        Array.isArray(d.estimates)
+          ? d.estimates
+          : [d.estimates?.method].filter(Boolean),
+      ],
+      ["Permit history", d.permitHistory],
+      ["Unresolved", d.questions || d.gaps],
+    ]) {
+      if (!Array.isArray(records) || !records.length) continue;
+      const title = document.createElement("h3");
+      title.textContent = heading;
+      part.append(title);
+      for (const r of records) {
+        const value = typeof r === "string" ? r : r.text || r.value;
+        if (value) {
+          const para = document.createElement("p");
+          para.textContent = value;
+          part.append(para);
+        }
+      }
+    }
+    for (const r of d.sources || []) {
+      if (!r.url?.startsWith("https:")) continue;
+      const l = document.createElement("a");
+      l.href = r.url;
+      l.textContent = (r.label || r.title || r.id || "Source") + " ↗";
+      l.target = "_blank";
+      l.rel = "noopener noreferrer";
+      part.append(l, document.createElement("br"));
+    }
+    box.append(part);
   }
   $("#modalTitle").textContent =
     which === "log"
@@ -376,7 +541,7 @@ function dialog(which) {
     );
     add(
       "p",
-      "Roofs and trees are LiDAR estimates. Open either address and choose View LiDAR for direct returns. The upper neighborhood has documented gated access.",
+      "The two address stops have modeled exteriors. Other roofs and trees are LiDAR estimates. Open either address and choose View LiDAR for direct returns. The upper neighborhood has documented gated access.",
     );
   } else {
     const item = panels[active.id];
@@ -404,6 +569,7 @@ function dialog(which) {
     add("h3", "Open work");
     add("p", active.next);
     for (const [title, url] of item.sources) link(title, url);
+    dossier(item);
   }
   add("h3", "Sources and limits");
   add(
@@ -450,7 +616,10 @@ function prepareUI() {
   for (const b of $$("[data-layer]"))
     b.onclick = () => {
       const k = b.dataset.layer;
-      if (pointMode && ["trees", "buildings"].includes(k)) {
+      if (k === "parcels" && inspectView(distance())) {
+        forcedParcels = !parcelsOn(distance());
+        state.parcels = forcedParcels;
+      } else if (pointMode && ["trees", "buildings"].includes(k)) {
         toggleScan(false);
         state[k] = true;
         detail();
@@ -608,13 +777,13 @@ function drawOverlay(r) {
   ctx.clearRect(0, 0, w, h);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  if (state.parcels && r < 1800) {
+  if (parcelsOn(r) && r < 1800) {
     ctx.beginPath();
     for (const p of parcelData)
       if (intersects(p, x, y, 1.25 * r)) p.rings.forEach(line);
     stroke("rgba(255,249,211," + Math.min(0.44, (1800 - r) / 2400) + ")", 0.85);
   }
-  if (selection && state.parcels) {
+  if (selection && parcelsOn(r)) {
     ctx.beginPath();
     selection.rings.forEach(line);
     ctx.fillStyle = "#ffbf532e";
@@ -626,11 +795,22 @@ function drawOverlay(r) {
     data.water.forEach((p) => line(p.xy));
     stroke("#6bdcffc9", 2.5);
   }
+  if (inspectView(r)) {
+    for (const { el } of pins) el.hidden = true;
+    return;
+  }
   if (state.roads) {
     for (let level = 0; level < 3; level++) {
       ctx.beginPath();
       for (const p of roads)
-        if (p.level === level && intersects(p, x, y, 2 * r)) line(p.xy);
+        if (
+          p.level === level &&
+          intersects(p, x, y, 2 * r) &&
+          (r > 230 ||
+            route ||
+            !["WINDING CREEK RD", "PAINTED ROCK CT"].includes(p.name))
+        )
+          line(p.xy);
       const weight = [1.35, 2.3, 3.5][level] * Math.min(1, 3500 / r + 0.23);
       stroke("#28271e59", weight + 1.5);
       stroke(["#fff7dfb0", "#ffda92e0", "#ffac48"][level], weight);
@@ -693,7 +873,7 @@ function drawOverlay(r) {
       el.style.top = v.y - 20 + "px";
     }
   }
-  if (!state.roads) return;
+  if (!state.roads || r < 100) return;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const l of roadNames) {
@@ -748,7 +928,7 @@ function frame(t) {
       old = p.clone();
     p.x = T.MathUtils.clamp(p.x, -7950, 2450);
     p.z = T.MathUtils.clamp(p.z, -3950, 2700);
-    p.y = world.grade(p.x, -p.z) + (r < 250 ? 2 : 0);
+    p.y = world.grade(p.x, -p.z) + (r < 300 ? aimHeight : 0);
     camera.position.add(p.clone().sub(old));
     camera.position.y = Math.max(
       camera.position.y,
@@ -772,8 +952,14 @@ function frame(t) {
           r < 540 && d < 310 ? tree.userData.detail : tree.userData.canopy;
       }
   }
+  if (windingMesh) windingMesh.visible = state.roads;
   if (roadMesh) roadMesh.visible = state.roads && world.relief;
   updateLots?.();
+  sun.castShadow = r < 190 && !pointMode;
+  if (sun.castShadow) {
+    sun.position.copy(controls.target).add(sunshine);
+    sun.target.position.copy(controls.target);
+  }
   renderer.render(scene, camera);
   drawOverlay(r);
   $("#north").style.transform = "rotate(" + az + "rad)";
@@ -791,7 +977,9 @@ function frame(t) {
     ).toLocaleString() + " m elevation";
   for (const b of $$("[data-layer]")) {
     const k = b.dataset.layer,
-      on = state[k] && !(pointMode && ["trees", "buildings"].includes(k));
+      on =
+        (k === "parcels" ? parcelsOn(r) : state[k]) &&
+        !(pointMode && ["trees", "buildings"].includes(k));
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", on);
   }
@@ -865,7 +1053,18 @@ async function boot() {
     }),
   ]);
   updateLots = await lots(data.sites, models, camera, world, request);
-  roadMesh = streets(world, roads);
+  roadMesh = streets(
+    world,
+    roads.filter(
+      (r) => r.name !== "WINDING CREEK RD" && r.name !== "PAINTED ROCK CT",
+    ),
+  );
+  windingMesh = winding(world, surveys, roads);
+  windingMesh.add(entrance(world));
+  windingMesh.traverse((o) => {
+    if (o.isMesh) o.receiveShadow = true;
+  });
+  scene.add(windingMesh);
   scene.add(roadMesh);
   request();
   await new Promise(requestAnimationFrame);

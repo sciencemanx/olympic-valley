@@ -67,6 +67,12 @@ export async function lots(sites, models, camera, terrain, request) {
           .loadAsync(e.dir + l.file)
           .then(({ scene }) => {
             scene.visible = false;
+            scene.traverse((o) => {
+              if (o.isMesh) {
+                o.castShadow = true;
+                o.receiveShadow = true;
+              }
+            });
             root.add(scene);
             e.loaded.set(lod, scene);
             e.pending = false;

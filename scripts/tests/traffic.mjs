@@ -43,6 +43,7 @@ assert.deepEqual(
 assert(arrivals.filter((r) => r.phase < 2).every((r) => r.pts[0][1] < 1000));
 assert(departures.some((r) => r.pts.at(-1)[1] < 1000));
 assert(departures.some((r) => r.pts.at(-1)[0] > 1630));
+const feederTurns = routes.filter((r) => r.kind === "turn");
 const first = routes.length;
 junctionPaths(add);
 assert.equal(routes.length - first, 10);
@@ -57,6 +58,19 @@ const { roads } = read("map");
 const original = JSON.stringify(roads);
 networkPaths(roads, add);
 assert.equal(JSON.stringify(roads), original);
+const arterialPoints = routes
+  .slice(first + 10)
+  .filter((r) => r.kind === "arterial")
+  .flatMap((r) => r.pts);
+for (const turn of feederTurns) {
+  const [a, b] = turn.phase ? turn.pts.slice(-2) : turn.pts;
+  const near = ([x, n], p) => Math.hypot(p[0] - x, p[1] - n) < 0.02;
+  const i = arterialPoints.findIndex((p) => near(a, p));
+  assert(
+    i >= 0 && near(b, arterialPoints[i + 1]),
+    "turn should join the correct lane in direction of travel",
+  );
+}
 for (const { pts, phase } of routes) {
   assert(phase >= 0 && phase <= 2);
   assert(pts.length >= 2);

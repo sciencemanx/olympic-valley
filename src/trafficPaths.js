@@ -16,6 +16,7 @@ export const shifts = [
   [1095, 0.45],
   [1102, 0],
   [1150, 0.53],
+  [1158, 0],
 ];
 // Visual paths in local east/north metres. Direction sets the side of a
 // bend cut by a rear axle. Paths imply neither access nor observed trips.
@@ -161,26 +162,31 @@ export function paintedPaths({ winding, court }, add) {
     { kind: "drive", phase: 2 },
   );
   // Into the neighborhood from the eastern approach of Olympic Valley Rd.
-  const link = winding.profile.slice(5, 19).map((_, i) => incoming[i + 5]);
+  // Match each direction to the offset valley lane. The last part
+  // of the departure crosses the oncoming lane before straightening.
   add(
     [
-      [849.4, 464.2],
-      [838.8, 468.15],
-      [831, 470.14],
-      [826, 472.06],
-      [823.9, 475.96],
-      ...link,
+      [853.32, 457.62],
+      [841.42, 464.02],
+      [829.66, 469.35],
+      [827.54, 470.68],
+      [826.13, 472.58],
+      [825.54, 474.89],
+      [825.86, 477.04],
+      ...incoming.slice(5, 19),
     ],
     { kind: "turn", phase: 0 },
   );
   add(
     [
-      ...leaving.slice(5, 20).reverse(),
-      [820.3, 475.8],
-      [822.1, 472.25],
-      [826.1, 468.4],
-      [834.3, 466.6],
-      [845.7, 462.67],
+      ...leaving.slice(3, 20).reverse(),
+      [821.25, 474.29],
+      [821.44, 471.71],
+      [822.64, 469.42],
+      [824.62, 467.56],
+      [828.24, 465.95],
+      [839.78, 460.72],
+      [851.5, 454.42],
     ],
     { kind: "turn", phase: 1 },
   );

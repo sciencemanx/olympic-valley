@@ -1,242 +1,153 @@
 import * as T from "three";
 
-// Illustrative intercepted snow. The two resolutions share the same whorls,
-// deposit ranking and melt order. Unit XZ spans a crown
-// radius, unit Y a full tree height. No per-tree CPU rebuilds during a thaw.
-function deposits(branches, variant, mid) {
-  let seed = 15473 + 647 * variant;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const selected = [];
-  for (const b of branches) {
-    if (b.length < 0.128) continue;
-    // Favour exposed, longer sprays without stripping the upper crown.
-    const rank = random() + 0.33 * b.length + 0.56 * b.snow;
-    const exposure = 0.73 + 0.3 * b.snow + 0.09 * random();
-    const onset = Math.max(
-      0.018,
-      0.05 + 0.27 * random() + 0.36 * (0.6 - b.snow),
-    );
-    const depth = 0.024 + 0.015 * random() + 0.006 * (b.snow - 0.52);
-    const reach = 0.86 + 0.145 * random();
-    const neck = 0.035 + 0.14 * random();
-    const spread = 0.21 + 0.14 * random();
-    selected.push({ b, rank, exposure, onset, neck, reach, depth, spread });
-  }
-  const chosen = selected
-    .sort((a, b) => b.rank - a.rank)
-    .slice(0, 40)
-    .sort((x, y) => y.b.length - x.b.length);
-  const pillows = [];
-  for (const [index, item] of chosen.entries()) {
-    const { neck, reach, depth, spread } = item;
-    const hand = random() < 0.5 ? -1 : 1;
-    const cut = 0.435 + 0.153 * random();
-    const split = index < 16 && index % 2 === 1;
-    function lobe(start, end, count, width, rise, bias) {
-      // Wide shoulders, offset lobes and alternating edge notches. Leave
-      // narrow exposed channels between some heavier drifts.
-      const rows = [];
-      const dent = Math.floor(random() * (count - 1));
-      for (let j = 0; j < count; j++) {
-        const t = mid
-          ? j === 0
-            ? 0.183
-            : 0.817
-          : (j + 0.5 + 0.27 * (random() - 0.5)) / count;
-        const u = start + (end - start) * t;
-        const profile = Math.sin(t * Math.PI);
-        const lip = (sign) => {
-          const hollow = !mid && j === dent + (sign === hand ? 0 : 1);
-          return {
-            width:
-              width *
-              (0.55 + 0.48 * profile) *
-              (1 + sign * bias) *
-              (0.88 + 0.26 * random()) *
-              (hollow ? 0.52 + 0.24 * random() : 1),
-            roll: (0.12 + 0.43 * random()) * (j === count - 1 ? 1.28 : 1),
-            rake: ((end - start) * (0.41 * random() - 0.21)) / count,
-          };
-        };
-        rows.push({
-          u,
-          rise: rise * (0.47 + 0.53 * profile) * (0.76 + 0.48 * random()),
-          left: lip(-1),
-          right: lip(1),
-        });
-      }
-      pillows.push({ ...item, neck: start, reach: end, rows, depth: rise });
-    }
-    if (mid) {
-      lobe(neck, reach, 2, spread, depth, 0.12 * hand);
-    } else if (split) {
-      lobe(neck, cut - 0.018, 2, spread * 0.85, depth * 0.78, 0.26 * hand);
-      lobe(cut + 0.023, reach, 3, spread * 0.64, depth * 0.93, -0.25 * hand);
-    } else {
-      lobe(
-        neck,
-        reach,
-        index < 16 ? 6 : 3,
-        spread,
-        depth,
-        hand * (0.06 + 0.22 * random()),
-      );
-    }
-  }
-  return pillows;
-}
-
-export function snowPillows(branches, variant, level = 0) {
+// One catchment per bough. Keep its footprint, intercepted load and melt
+// order fixed as the renderer samples it more or less densely. Width and
+// thickness vary along the hanging lateral shoots, independent on each side.
+export function boughDeposits(branches, variant, level = 0) {
+  const fine = level < 0,
+    coarse = level > 0;
   const positions = [],
     colors = [],
-    anchors = [],
-    index = [];
-  const mid = level === 1;
-  const sides = 6;
-  const items = deposits(branches, variant, mid);
-  for (const { b, exposure, onset, neck, reach, depth, rows } of items) {
-    const { a, y, tip, length, skirt } = b;
+    drift = [],
+    shoot = [],
+    indices = [];
+  let seed = 15473 + 647 * variant;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const tau = Math.PI * 2;
+  for (const {
+    a,
+    y,
+    tip,
+    length,
+    snow,
+    skirt,
+    tile,
+    width: span = 1,
+    x,
+    z,
+    primary,
+  } of branches) {
+    const twig = x !== undefined && !primary;
+    if (length < 0.09) continue;
+    const catchment = random() * 0.48 + snow * 0.66 + length * 0.16;
+    if (catchment < 0.475) continue;
+    const start = (twig ? 0.015 : 0.065) + random() * (twig ? 0.15 : 0.34),
+      end = 0.857 + 0.14 * random();
+    const onset =
+      0.066 +
+      random() * 0.43 -
+      0.38 * (catchment - 0.66) +
+      (twig ? -0.04 : 0.025);
+    const depth =
+      (twig ? 2.15 : 1.03) *
+      (0.0066 + 0.0064 * random()) *
+      (0.69 + 0.47 * catchment);
+    const width = (0.29 + 0.149 * random()) * (0.8 + 0.23 * catchment);
+    const left = random() * tau,
+      right = random() * tau,
+      drain = random() * tau;
     const c = Math.cos(a),
       s = Math.sin(a);
+    const light = 0.69 + 0.24 * y + 0.12 * random();
     const ridge = (u) => y + (tip - y) * u;
-    // At the midpoint the printed twig and near spine meet. On the
-    // folded mid-distance spray that same UV lies on its lower diagonal
-    // between the two wing corners at 0.84 and 0.78 of the skirt.
-    const fold = mid ? 0.81 * skirt : 0;
-    const center = mid ? 0.5 : (neck + reach) * 0.5;
-    const anchor = [
-      length * center * c,
-      ridge(center) - length * fold,
-      length * center * s,
+    const xyz = (u, v, h) => [
+      (x ?? 0) + length * (c * u - s * v * span),
+      ridge(u) + h * length,
+      (z ?? 0) + length * (s * u + c * v * span),
     ];
-    function vertex(u, v, h, light) {
-      positions.push(
-        length * (c * u - s * v),
-        ridge(u) + h * length,
-        length * (s * u + c * v),
-      );
-      anchors.push(...anchor, onset);
-      const value = exposure * light;
-      // Skylight under the rim. Keep the top nearly neutral in sunshine.
-      colors.push(0.864 * value, 0.814 * value + 0.072, 0.769 * value + 0.183);
+    // A moving pivot on the twig lets snow recede to a narrow stripe
+    // along its spine as the intercepted load decreases.
+    function vertex(u, v, h, tone) {
+      u = Math.min(0.995, u);
+      const pivot = 0.64 + (u - 0.64) * 0.67;
+      shoot.push(tile + u, v, tile + pivot, length);
+      positions.push(...xyz(u, v, h));
+      drift.push(...xyz(pivot, 0, 0), onset);
+      const value = tone * light * (0.76 + 0.24 * u);
+      colors.push(0.815 * value, 0.821 * value + 0.05, 0.807 * value + 0.137);
     }
     const root = positions.length / 3;
-    vertex(neck, 0, -0.08 * depth - fold * 0.4, 0.58);
-    for (const { u, rise, left, right } of rows) {
-      function wing(sign, lip, outer) {
-        const v = sign * lip.width * (outer ? 1 : 0.72);
-        // Each near fan consists of two triangles. Interpolate their
-        // different root and tip drops across the diagonal.
-        const across = Math.abs(v) / 0.58;
-        const fall = skirt * (0.58 * across + 0.1 * Math.max(0, across - u));
-        const h = outer ? -fall - depth * lip.roll : 0.76 * rise - 0.27 * fall;
+    const sides = twig ? (fine ? 10 : 6) : fine ? 14 : coarse ? 6 : 8;
+    const count = twig
+      ? fine
+        ? 6
+        : 3
+      : fine
+        ? Math.ceil(7 + length * 9)
+        : coarse
+          ? 3
+          : Math.ceil(3 + length * 3);
+    vertex(start, 0, -depth * 0.2, 0.54);
+    for (let n = 0; n < count; n++) {
+      const t = (n + 0.55) / (count + 0.1),
+        u = start + t * (end - start);
+      const taper = Math.sin(Math.PI * t) ** 0.42;
+      const gather = Math.sin(drain + tau * t * 2.55);
+      const swell = 0.92 + 0.23 * gather + 0.13 * Math.cos(31 * t + left);
+      for (let i = 0; i < sides; i++) {
+        const angle = (tau * i) / sides;
+        const signed = Math.sin(angle),
+          top = Math.cos(angle),
+          flank = Math.abs(signed);
+        const phase = signed > 0 ? right : left;
+        const finger = 0.5 + 0.5 * Math.cos(t * 22 + phase);
+        const dent = 0.5 + 0.5 * Math.sin(t * 47 + phase * 3);
+        const extent =
+          width *
+          taper *
+          (1.19 - 0.51 * t) *
+          (0.78 + 0.255 * finger + 0.12 * dent);
+        const roll = signed * extent;
+        const ripple =
+          (0.54 * Math.sin(t * 23 + signed * 6 + phase) +
+            0.46 * Math.sin(t * 48 + signed * 8 + drain)) *
+          flank;
+        const lift = depth * taper * (swell + 0.26 * ripple);
+        // Round over the snow line and curl down at the unsupported ends.
+        // The underlying needles descend with the actual folded branch.
+        const fall =
+          skirt *
+          (Math.abs(roll) + 0.1 * Math.max(0, Math.abs(roll) / 0.58 - u));
+        const h =
+          top > 0
+            ? lift * (0.23 + 0.96 * top) -
+              fall * (0.99 - 0.12 * top) -
+              flank ** 4 * depth * (0.16 + 0.42 * finger)
+            : -lift * (0.18 - 0.19 * top) - fall - flank ** 4 * depth * 0.32;
+        const rake = flank ** 2 * extent * (0.126 + 0.13 * finger);
         vertex(
-          u + lip.rake * (outer ? 1 : 0.55),
-          v,
-          h - fold * (outer ? 0.38 : 0.31),
-          outer ? (mid ? 0.53 : 0.36) : 0.87,
+          u + rake,
+          roll,
+          h,
+          0.42 +
+            0.56 * Math.max(0, top) ** 0.47 +
+            0.07 * gather +
+            0.035 * ripple +
+            0.125 * t,
         );
       }
-      vertex(u, 0, rise - fold * 0.32, 1.028);
-      wing(1, right, false);
-      wing(1, right, true);
-      // The underside always brackets the pivot with the top, including
-      // when the two remaining sections straddle the folded spray.
-      vertex(u, 0, -fold - 0.55 * depth, 0.235);
-      wing(-1, left, true);
-      wing(-1, left, false);
     }
-    const end = positions.length / 3;
-    vertex(reach, 0, -0.24 * depth - fold * 0.41, 0.54);
+    const last = positions.length / 3;
+    vertex(end, 0, -depth * 0.28, 0.66);
     for (let i = 0; i < sides; i++) {
       const next = (i + 1) % sides;
-      index.push(root, root + 1 + next, root + 1 + i);
-      for (let row = root + 1; row < end - sides; row += sides) {
-        const a = row + i,
-          b = row + next;
-        index.push(a, b, a + sides, a + sides, b, b + sides);
+      indices.push(root, root + 1 + next, root + 1 + i);
+      for (let row = root + 1; row < last - sides; row += sides) {
+        const j = row + i,
+          k = row + next;
+        indices.push(j, k, j + sides, j + sides, k, k + sides);
       }
-      index.push(end - sides + i, end - sides + next, end);
+      indices.push(last - sides + i, last - sides + next, last);
     }
   }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  g.setAttribute("shoot", new T.Float32BufferAttribute(shoot, 4));
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  g.setAttribute("drift", new T.Float32BufferAttribute(anchors, 4));
-  g.setIndex(index);
-  // Area-weighted normals wrap from the crest around the curled lip.
-  // Three applies the inverse transpose of the nonuniform instance scale.
+  g.setAttribute("drift", new T.Float32BufferAttribute(drift, 4));
+  g.setIndex(indices);
   g.computeVertexNormals();
   return g;
-}
-
-// A single Loop step for the closest tier only. Each lobe is a closed,
-// indexed shell. Reuse the edge point for its two faces, never welding
-// touching drifts: different twigs must retain their own thaw pivots.
-export function smoothPillows(g) {
-  const { position, color, drift } = g.attributes;
-  const n = position.count,
-    tri = g.index.array;
-  const neighbors = Array.from({ length: n }, () => []);
-  const edges = new Map();
-  const faces = [];
-  function split(a, b, other) {
-    const key = Math.min(a, b) * n + Math.max(a, b);
-    const edge = edges.get(key);
-    if (edge) {
-      edge.d = other;
-      return edge.i;
-    }
-    neighbors[a].push(b);
-    neighbors[b].push(a);
-    const i = n + edges.size;
-    edges.set(key, { a, b, c: other, i });
-    return i;
-  }
-  for (let j = 0; j < tri.length; j += 3) {
-    const a = tri[j],
-      b = tri[j + 1],
-      c = tri[j + 2];
-    const u = split(a, b, c),
-      v = split(b, c, a),
-      w = split(c, a, b);
-    faces.push(a, u, w, u, b, v, w, v, c, u, v, w);
-  }
-  const size = n + edges.size,
-    out = new T.BufferGeometry();
-  const anchors = new T.BufferAttribute(new Float32Array(size * 4), 4);
-  anchors.array.set(drift.array);
-  for (const { a, i } of edges.values()) anchors.copyAt(i, drift, a);
-  out.setAttribute("drift", anchors);
-  for (const attr of [position, color]) {
-    const data = new Float32Array(size * 3);
-    const src = attr.array;
-    for (let i = 0; i < n; i++) {
-      const ring = neighbors[i],
-        k = ring.length;
-      const beta = (5 / 8 - (3 / 8 + Math.cos((2 * Math.PI) / k) / 4) ** 2) / k;
-      for (let j = 0; j < 3; j++) {
-        let sum = 0;
-        for (const v of ring) sum += src[3 * v + j];
-        data[3 * i + j] = (1 - k * beta) * src[3 * i + j] + beta * sum;
-      }
-    }
-    for (const { a, b, c, d, i } of edges.values()) {
-      for (let j = 0; j < 3; j++)
-        data[3 * i + j] =
-          (3 * (src[3 * a + j] + src[3 * b + j]) +
-            src[3 * c + j] +
-            src[3 * d + j]) /
-          8;
-    }
-    out.setAttribute(
-      attr === position ? "position" : "color",
-      new T.BufferAttribute(data, 3),
-    );
-  }
-  out.setIndex(faces);
-  out.computeVertexNormals();
-  return out;
 }
 
 // One shared, periodic snow surface. Store its two slopes and tone in a
@@ -284,21 +195,43 @@ function powderField() {
   return tex;
 }
 
-export function snowMaterial(climate) {
+export function snowMaterial(climate, needles) {
   const field = powderField();
   const m = new T.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.forestWeather = climate;
+    shader.uniforms.needleBed = { value: needles };
     shader.uniforms.boughPowder = { value: field };
     shader.fragmentShader =
       `
       varying vec4 boughPoint;
+      varying vec4 sprig;
+      uniform sampler2D needleBed;
       uniform sampler2D boughPowder;
     ` +
       shader.fragmentShader.replace(
         "#include <normal_fragment_begin>",
         `
         #include <normal_fragment_begin>
+        // Gaps between individual needles bridge first, then small gaps
+        // between sprays. Do not deposit on empty parts of the branch.
+        float cover=sprig.z;
+        float bed=textureLod(needleBed,sprig.xy,3.1+1.35*cover).a;
+        float dust=textureLod(needleBed,sprig.xy,1.4+1.7*smoothstep(14.,52.,sprig.w)).a;
+        float support=mix(dust,bed,.52+.27*cover);
+        // The sheltered underside shows through to the needles. A narrowing
+        // lip retains a trace of frost at the tips of the heaviest loads.
+        float crown=smoothstep(-.65,.12,inverseTransformDirection(normal,viewMatrix).y);
+        float threshold=mix(.48,.215,cover)+.22*(1.-crown);
+        // Recover surface relief on the scale of sprays from the slope of
+        // filtered needle density in the tangent plane of this fragment.
+        vec3 dp=-vViewPosition;
+        vec3 dx=dFdx(dp),dy=dFdy(dp);
+        vec3 vy=cross(dy,normal),vx=cross(normal,dx);
+        float det=dot(dx,vy);
+        vec3 slope=(vy*dFdx(bed)+vx*dFdy(bed))*sign(det)/max(1.e-7,abs(det));
+        slope *= boughPoint.w*.32*inversesqrt(10.+dot(slope,slope));
+        float fringe=smoothstep(threshold,.89,support);
         // Orthogonal projections keep powder soft on vertical lips.
         vec3 w = inverseTransformDirection(normal, viewMatrix);
         w *= w;
@@ -308,15 +241,23 @@ export function snowMaterial(climate) {
         vec3 py = (texture2D(boughPowder,boughPoint.xz).rgb-.5)*w.y;
         vec3 pz = (texture2D(boughPowder,boughPoint.xy).rgb-.5)*w.z;
         vec3 bump = vec3(py.r+pz.r,px.r+pz.g,px.g+py.g);
-        normal = normalize(normal + .44*(mat3(viewMatrix)*bump));
-        diffuseColor.rgb *= 1. + .32*(px.b+py.b+pz.b);
+        if(support<threshold || cover<.001)discard;
+        normal = normalize(normal - slope + .44*(mat3(viewMatrix)*bump));
+        diffuseColor.rgb *= mix(vec3(.50,.56,.65),vec3(1.),fringe)*(.52+.48*crown);
+        diffuseColor.rgb *= 1. + .20*(px.b+py.b+pz.b);
+        // Soft cool skylight reaches around the edge of a translucent lip.
+        float rim=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+        totalEmissiveRadiance+=vec3(.043,.053,.067)*(.41+rim);
       `,
       );
     shader.vertexShader =
       `
       uniform vec4 forestWeather;
       attribute vec4 drift;
+      attribute vec4 shoot;
       varying vec4 boughPoint;
+      varying vec4 sprig;
+      uniform sampler2D needleBed;
     ` +
       shader.vertexShader
         .replace(
@@ -324,10 +265,11 @@ export function snowMaterial(climate) {
           `
       vec3 base=instanceMatrix[3].xyz;
       float height=instanceMatrix[1].y;
+      float reach=length(instanceMatrix[0].xyz);
       float seed=fract(dot(base.xz,vec2(.1737,.2689)));
       float amount=forestWeather.w;
-      float pack=amount+.105*smoothstep(100.,560.,base.y)+.17*(seed-.5);
-      float pile=smoothstep(drift.w-.03,drift.w+.53,pack)*smoothstep(.01,.21,amount);
+      float pack=amount+.105*smoothstep(100.,560.,base.y)+.29*(seed-.5);
+      float pile=smoothstep(drift.w-.03,drift.w+.398,pack)*smoothstep(.01,.21,amount);
       float d=distance(cameraPosition,base+vec3(0.,height*.55,0.));
       float close=1.-.16*smoothstep(43.,65.,d);
       vec3 rootPosition=(instanceMatrix*vec4(position,1.)).xyz;
@@ -336,13 +278,21 @@ export function snowMaterial(climate) {
       // Each closed section shrinks around its own point on a twig,
       // preserving contact at every intermediate snow setting.
       vec3 transformed=drift.xyz+(position-drift.xyz)*size;
+      // Exactly the UVs on the two wings of the underlying shoot, even
+      // while melting. Dense tufts hold more snow than open twig tips.
+      vec2 spray=vec2(.25*mix(shoot.z,shoot.x,size),(.5+.85*shoot.y*size)*.44444444);
+      sprig=vec4(spray,pile,d);
+      if(d<65.){
+        float supported=textureLod(needleBed,spray,4.45).a;
+        transformed.y+=.008*size*(supported-.55)*boughPoint.w*min(1.,shoot.w*reach/3.);
+      }
     `,
         )
         .replace(
           "#include <project_vertex>",
           `
       #include <project_vertex>
-      float reach=length(instanceMatrix[0].xyz);
+
       if(distance(cameraPosition.xz,base.xz)<reach*1.15+.55 &&
          cameraPosition.y<base.y+height+.45)gl_Position=vec4(2.,2.,2.,1.);
     `,

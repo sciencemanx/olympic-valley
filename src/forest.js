@@ -1,3 +1,7 @@
+import { barkGLSL, barkMap } from "./bark.js";
+import { sprays } from "./sprays.js";
+import { distantForest } from "./distantForest.js";
+import { snowMaterial, boughDeposits } from "./boughSnow.js";
 import * as T from "three";
 
 // Crown, bark and branching are illustrative. Each instance retains its
@@ -5,92 +9,6 @@ import * as T from "three";
 const turn = 2 * Math.PI;
 function sequence(seed) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-}
-
-// Four procedural arrangements of short shoots along a central branch.
-// Shared by both near and middle-distance geometry.
-function sprays() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 576;
-  const g = canvas.getContext("2d");
-  const rand = sequence(357);
-  g.lineCap = "round";
-  function twig(x, y, dx, dy, width, brightness) {
-    const tone = Math.floor(Math.min(255, brightness));
-    g.strokeStyle = "rgb(" + tone + "," + tone + "," + tone + ")";
-    g.lineWidth = width;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + dx, y + dy);
-    g.stroke();
-  }
-  for (let i = 0; i < 4; i++) {
-    const left = 256 * i;
-    g.save();
-    g.beginPath();
-    g.rect(left + 3, 3, 250, 250);
-    g.clip();
-    twig(left + 3, 128, 245, 0, 4, 133);
-    for (let j = 0; j < 42; j++) {
-      const u = (j + 0.45) / 42;
-      const x = left + 3 + 230 * u;
-      const side = j % 2 === 0 ? -1 : 1;
-      const w =
-        side *
-        (0.31 + 0.69 * rand()) *
-        (0.56 + 0.44 * Math.sin(Math.PI * u)) *
-        98 *
-        (1 - 0.78 * u);
-      const h = (21 + 51 * rand()) * (1 - 0.81 * u);
-      const tone = 140 + 49 * u + rand() * 34;
-      twig(x, 128, h, w, 3.5, tone);
-      for (let k = 0; k < 22; k++) {
-        const f = k / 23;
-        const reach = (0.54 + 0.46 * rand()) * (1 - 0.45 * f);
-        const vx = reach * (h * 0.41 + (k % 2 ? 1 : -1) * w * 0.32);
-        const vy = reach * (w * 0.4 - (k % 2 ? 1 : -1) * h * 0.32);
-        twig(
-          x + f * h,
-          128 + f * w,
-          vx,
-          vy,
-          1.65 + 1.85 * rand(),
-          tone + 30 * f + 24 * rand(),
-        );
-      }
-    }
-    twig(left + 221, 128, 27, 0, 6, 234);
-    g.restore();
-  }
-  // Loose clusters of small leaves soften the edges of the broadleaf pods.
-  for (let i = 0; i < 4; i++) {
-    g.save();
-    g.translate(256 * i, 256);
-    g.beginPath();
-    g.rect(0, 0, 256, 256);
-    g.clip();
-    // Leave sky visible through the outer leaves. Concentrate growth at
-    // individual buds so that a whole crown cannot read as a solid pod.
-    for (let j = 0; j < 693; j++) {
-      const x = 256 * rand(),
-        y = 12 + 232 * rand();
-      const radius = (3.3 + rand() * 7.2) * (0.34 + 0.72 * Math.sin(y / 82));
-      const gray = 143 + Math.floor(112 * rand());
-      g.fillStyle = "rgb(" + gray + "," + gray + "," + gray + ")";
-      g.beginPath();
-      g.ellipse(x, y, radius, radius * 0.73, turn * rand(), 0, turn);
-      g.fill();
-    }
-    g.restore();
-  }
-  // White swatch for the solid stem and distant crown.
-  g.fillStyle = "white";
-  g.fillRect(494, 526, 36, 36);
-  const texture = new T.CanvasTexture(canvas);
-  texture.flipY = false;
-  texture.anisotropy = 4;
-  return texture;
 }
 
 // These are visual growth profiles, not a claim of species-level LiDAR labels.
@@ -188,142 +106,13 @@ function species(x, z, base, height, rand, context) {
   return families.fir;
 }
 
-// Thin blankets settle along a branch ridge. Wider pillows have a second
-// lobe over an adjoining spray. Their hollows expose the lower needles.
-function snowPillows(branches, variant) {
-  const rand = sequence(879 + variant * 477);
-  const positions = [],
-    anchors = [],
-    normals = [],
-    colors = [],
-    index = [];
-  for (const { a, y, tip, length, snow, skirt } of branches) {
-    if (length < 0.211 || rand() > 0.234 + snow * 0.65) continue;
-    const c = Math.cos(a),
-      s = Math.sin(a);
-    const start = 0.295 + 0.33 * rand(),
-      side = (rand() - 0.5) * 0.11;
-    const n = length > 0.45 && rand() < 0.39 ? 2 : 1;
-    for (let lobe = 0; lobe < n; lobe++) {
-      const u = lobe ? start + 0.23 : start;
-      const offset = lobe ? side + (rand() < 0.5 ? -1 : 1) * 0.156 : side;
-      const run = lobe ? 0.115 + 0.078 * rand() : 0.193 + 0.099 * rand();
-      const span = lobe ? 0.081 + 0.051 * rand() : 0.135 + 0.083 * rand();
-      const depth =
-        Math.min(0.014, (0.018 + 0.007 * rand()) * length) * (lobe ? 0.83 : 1);
-      const onset =
-        0.15 + rand() * 0.33 - 0.28 * (snow - 0.52) + (lobe ? 0.033 : 0);
-      // Map longitudinal and lateral distances to the same ridge and
-      // sloping needle fans used in shape(). The center never floats.
-      function point(u, v, h) {
-        return [
-          length * (c * u - s * v),
-          y +
-            (tip - y) * u -
-            (length * skirt * (0.68 - 0.1 * u) * Math.abs(v)) / 0.58 +
-            h,
-          length * (s * u + c * v),
-        ];
-      }
-      const base = point(u, offset, 0);
-      const first = positions.length / 3;
-      function vertex(p, dx, dz, up, tone) {
-        positions.push(...p);
-        anchors.push(...base, onset);
-        normals.push(c * dx - s * dz, up, s * dx + c * dz);
-        colors.push(0.82 * tone, 0.89 * tone, 0.965 * tone);
-      }
-      vertex(point(u, offset, depth), 0, 0, 7, 1);
-      vertex(point(u, offset, -depth * 0.29), 0, 0, -6, 0.3);
-      // Stagger two rings to round off the outline and lower the outside
-      // lip over the needles. The central crest sits over the branch spine.
-      const phase = rand() * 0.62;
-      for (let j = 0; j < 6; j++) {
-        const p = phase + (j * turn) / 6;
-        const x = Math.cos(p),
-          z = Math.sin(p),
-          wobble = 0.82 + 0.33 * rand();
-        const upper = point(
-          u + run * x * 0.71,
-          offset + span * z * 0.61,
-          depth * (0.82 + 0.1 * rand()),
-        );
-        upper[1] = upper[1] * 0.6 + (base[1] + depth) * 0.4;
-        vertex(upper, x * 0.53, z * 0.75, 6, 0.97 + 0.035 * rand());
-        const px = Math.cos(p + 0.49),
-          pz = Math.sin(p + 0.49);
-        const edge = point(
-          u + run * px * wobble,
-          offset + span * pz * wobble,
-          depth * 0.12,
-        );
-        vertex(edge, px * 0.85, pz, -0.5, 0.49 + 0.13 * rand());
-        const next = first + 2 + 2 * ((j + 1) % 6),
-          current = first + 2 + 2 * j;
-        index.push(
-          first,
-          next,
-          current,
-          first + 1,
-          current + 1,
-          next + 1,
-          current,
-          next,
-          current + 1,
-          current + 1,
-          next,
-          next + 1,
-        );
-      }
-    }
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
-  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  geo.setAttribute("drift", new T.Float32BufferAttribute(anchors, 4));
-  geo.setIndex(index);
-  return geo;
-}
-
-function snowMaterial(climate) {
-  const m = new T.MeshLambertMaterial({ vertexColors: true });
-  m.onBeforeCompile = (shader) => {
-    shader.uniforms.forestWeather = climate;
-    shader.vertexShader =
-      `
-      uniform vec4 forestWeather;
-      attribute vec4 drift;
-    ` +
-      shader.vertexShader
-        .replace(
-          "#include <begin_vertex>",
-          `
-      vec3 base=instanceMatrix[3].xyz;
-      float height=instanceMatrix[1].y;
-      float seed=fract(dot(base.xz,vec2(.1737,.2689)));
-      float pack=forestWeather.w+.15*smoothstep(100.,560.,base.y)+.19*(seed-.5);
-      float pile=smoothstep(drift.w-.13,drift.w+.52,pack)*smoothstep(.01,.24,forestWeather.w);
-      float d=distance(cameraPosition,base+vec3(0.,height*.55,0.));
-      float fade=1.-smoothstep(29.,43.,d);
-      vec3 transformed=drift.xyz+(position-drift.xyz)*fade*sqrt(pile);
-    `,
-        )
-        .replace(
-          "#include <project_vertex>",
-          `
-      #include <project_vertex>
-      float reach=length(instanceMatrix[0].xyz);
-      if(distance(cameraPosition.xz,base.xz)<reach*1.15+.55 && cameraPosition.y<base.y+height+.45) gl_Position=vec4(2.,2.,2.,1.);
-    `,
-        );
-  };
-  return m;
-}
-
 function shape(family, variant, lod) {
-  const deposits = [];
+  const deposits = [],
+    twigs = [];
   const rand = sequence(10987 + variant * 671);
+  const lateral = sequence(2077 + variant * 67);
+  const habit = sequence(3771 + variant * 17);
+  const fringe = sequence(9776 + variant * 163);
   const xyz = [],
     rgb = [],
     uv = [],
@@ -345,7 +134,7 @@ function shape(family, variant, lod) {
     if (wood) rgb.push(b * bark.r, b * bark.g, b * bark.b);
     else rgb.push(b, b, b);
     normals.push(...normal);
-    parts.push(wood ? 0 : leafy ? 2 : 1, exposure);
+    parts.push(wood ? (leafy ? -1 : 0) : leafy ? 2 : 1, exposure);
   }
   function limb(p, q, r1, r2, sides, sky) {
     for (let j = 0; j < sides; j++) {
@@ -365,19 +154,12 @@ function shape(family, variant, lod) {
     }
   }
   const root = [0, -0.055, 0];
-  limb(
-    root,
-    [0, leafy ? 1 : 0.955, 0],
-    family.stem,
-    leafy ? 0.006 : 0.016,
-    [8, 4][lod],
-    0,
-  );
+  limb(root, [0, leafy ? 1 : 0.992, 0], family.stem, 0.006, [8, 5, 3][lod], 0);
 
   if (leafy) {
     // Real bare stems and forking limbs stay in the winter draw range.
     const buds = [];
-    const n = [9, 5][lod];
+    const n = [9, 7, 7][lod];
     for (let j = 0; j < n; j++) {
       const t = j / n,
         a = 2.39996 * j + rand() * 0.45;
@@ -397,7 +179,16 @@ function shape(family, variant, lod) {
           limb(joint, fork, 0.017, 0.006, 3, 0.13);
           buds.push([fork, 0.34 + 0.12 * rand(), 0.093 + 0.033 * rand()]);
         }
-      } else limb(start, end, 0.029, 0.009, 3, 0.09);
+      } else if (lod === 1) limb(start, end, 0.029, 0.009, 3, 0.09);
+      else {
+        // Tapered fork ribbons show a real winter branch network in plan.
+        for (const sign of [-1, 1]) {
+          const joint = add(start, v(a + sign * 0.9, 0.055, 0.048));
+          const fork = add(end, v(a - sign * 1.57, 0.19, 0.016));
+          for (const p of [start, joint, sign < 0 ? end : fork])
+            point(p, white, 0.91, v(a + sign, 1, 2), 0, true);
+        }
+      }
       buds.push([end, 0.46 + 0.13 * rand(), 0.137 + 0.025 * rand()]);
     }
     bareCount = xyz.length / 3;
@@ -450,13 +241,66 @@ function shape(family, variant, lod) {
         vertex(j, 3);
       }
     }
-    for (const [p, r, h] of buds)
-      pod(p, lod === 0 ? r : r * 1.14, h, lod === 0 ? 5 : 3);
-    pod([0, 0.797, 0], 0.64, 0.203, 6);
+    if (lod === 2) {
+      buds.push([[0, 0.805, 0], 0.67, 0.195]);
+      for (const [p, r, h] of buds) {
+        const a = rand() * turn;
+        const tile = Math.floor(rand() * 4);
+        for (let i = 0; i < 4; i++) {
+          for (const j of [i, i + 1, 4]) {
+            const k = a + (j * turn) / 4,
+              top = j === 4;
+            const q = add(p, v(k, top ? 0 : r * 1.34, top ? h : -h * 0.88));
+            q[1] = Math.min(q[1], 1);
+            point(
+              q,
+              [
+                (tile + 0.5 + (top ? 0 : 0.49 * Math.cos(k))) / 4,
+                (382 + (top ? 0 : 121 * Math.sin(k))) / 576,
+              ],
+              top ? 1.18 : 0.79,
+              v(k, 1, top ? 7 : 2),
+              top ? 0.7 : 0.07,
+            );
+          }
+        }
+      }
+    } else {
+      for (const [p, r, h] of buds)
+        pod(p, lod === 0 ? r : r * 1.14, h, lod === 0 ? 5 : 3);
+      pod([0, 0.797, 0], 0.64, 0.203, 6);
+    }
   } else {
     const { tiers, whorl, sag, skirt, rise, radius } = family;
+    const pine = family === families.ponderosa || family === families.lodge;
     // Staggered whorls share a leader. Paired wings arch down on either
     // side of a branch spine, leaving lower boughs shaded under upper ones.
+    function fans({ a, skirt, tile, width, length, snow }, root, end, dim) {
+      const b = a + Math.PI / 2;
+      for (const sign of [-1, 1]) {
+        const wing = (p, drop) =>
+          add(p, v(b, sign * width * length * 0.58, -length * drop));
+        const shade = v(a + sign * 0.52, 1, 4.6),
+          up = v(a, 1, 8);
+        const edge = sign === 1 ? 0.993 : 0.007;
+        const points = [
+          root,
+          end,
+          wing(end, skirt * 0.58),
+          wing(root, skirt * 0.68),
+        ];
+        const tex = [
+          atlas(0, 0.5, tile),
+          atlas(1, 0.5, tile),
+          atlas(1, edge, tile),
+          atlas(0, edge, tile),
+        ];
+        const e = [snow * 0.53, snow, snow * 0.43, snow * 0.08];
+        const sh = [dim * 0.63, dim * 1.31, dim * 1.22, dim * 0.88];
+        for (const k of [0, 1, 2, 0, 2, 3])
+          point(points[k], tex[k], sh[k], k < 2 ? up : shade, e[k]);
+      }
+    }
     const levels = tiers;
     for (let i = 0; i < levels; i++) {
       const t = i / (levels - 1);
@@ -467,21 +311,26 @@ function shape(family, variant, lod) {
         const a = angle + (turn * j) / count + 0.33 * rand(),
           b = a + Math.PI / 2;
         const y = h + (0.5 - rand()) * 0.081 * (1 - t);
-        const length = radius(t) * (0.61 + 0.63 * rand());
+        const length = radius(t) * (0.61 + 0.63 * rand()) * (1 + 0.46 * t ** 6);
         const tip = Math.min(1, y + length * (rise * t - sag + 0.038 * rand()));
         const root = [0, y, 0],
           end = v(a, length, tip);
         const dim = 0.84 + 0.48 * t + 0.19 * rand();
         const tile = (j + i + variant) % 4;
         const snow = 0.35 + 0.22 * t + 0.32 * rand();
-        if (lod === 1) {
+
+        if (lod === 2) {
+          // A sparse spiral of wider boughs keeps its volume under a
+          // camera tilt. Keep the same seed and spine as the full whorl.
+          if ((j + whorl * i + variant + 2 * i) % 5 > 1) continue;
+          const breadth = 1.41;
           // The same spine and printed spray as the near tier. A diagonal
           // through its ridge folds a single sheet into a sloping branch.
           const p = [
-            add(root, v(b, length * 0.54, -length * skirt * 0.84)),
-            add(end, v(b, length * 0.5, length * 0.016)),
-            add(end, v(b, -length * 0.54, -length * skirt * 0.78)),
-            add(root, v(b, -length * 0.57, length * 0.016)),
+            add(root, v(b, breadth * length * 0.54, -length * skirt * 0.84)),
+            add(end, v(b, breadth * length * 0.5, length * 0.016)),
+            add(end, v(b, -breadth * length * 0.54, -length * skirt * 0.78)),
+            add(root, v(b, -breadth * length * 0.57, length * 0.016)),
           ];
           const tex = [
             atlas(0, 0.01, tile),
@@ -499,64 +348,109 @@ function shape(family, variant, lod) {
             );
           continue;
         }
-        deposits.push({ a, y, tip, length, snow, skirt });
-        for (const sign of [-1, 1]) {
-          const wing = (p, drop) =>
-            add(p, v(b, sign * length * 0.58, -length * drop));
-          const shade = v(a + sign * 0.52, 1, 4.6),
-            up = v(a, 1, 8);
-          const edge = sign === 1 ? 0.993 : 0.007;
-          const points = [
-            root,
-            end,
-            wing(end, skirt * 0.58),
-            wing(root, skirt * 0.68),
-          ];
-          const tex = [
-            atlas(0, 0.5, tile),
-            atlas(1, 0.5, tile),
-            atlas(1, edge, tile),
-            atlas(0, edge, tile),
-          ];
-          const e = [snow * 0.53, snow, snow * 0.43, snow * 0.08];
-          const sh = [dim * 0.63, dim * 1.31, dim * 1.22, dim * 0.88];
-          for (const k of [0, 1, 2, 0, 2, 3])
-            point(points[k], tex[k], sh[k], k < 2 ? up : shade, e[k]);
-        }
-      }
-    }
-    // An inner skirt under the main branches shades the heart of the crown.
-    function crown(t, tip, width, count, phase) {
-      const branches = Array.from({ length: count }, (_, i) =>
-        v(
-          ((i + phase) * turn) / count,
-          width * radius(t) * (0.91 + 0.22 * rand()),
-          foot + t * (1 - foot) + 0.039 * rand(),
-        ),
-      );
-      for (let i = 0; i < count; i++) {
-        for (const k of [(i + 1) % count, i]) {
-          point(
-            branches[k],
-            white,
-            0.61 + 0.29 * t,
-            v(((k + phase) * turn) / count, 1, 3),
-            0.035 + 0.13 * t,
+        // Older pine limbs carry needles in separate terminal tufts.
+        // Leave the darker, woody stem exposed toward the trunk.
+        const gap =
+          (pine ? 0.21 + 0.38 * habit() : 0.015 + 0.16 * habit()) *
+          (1 - 0.8 * t);
+        const start = v(a, length * gap, y + (tip - y) * gap);
+        const branch = {
+          a,
+          y: start[1],
+          x: start[0],
+          z: start[2],
+          primary: true,
+          tip,
+          length: length * (1 - gap),
+          snow,
+          skirt: skirt * (lod === 0 ? 0.68 : 1),
+          tile,
+          width: lod === 0 ? (pine ? 0.79 : 0.57) : 1.12,
+        };
+        if (length > 0.13) {
+          const neck = v(
+            a,
+            length * 0.44,
+            y + (tip - y) * 0.44 - length * 0.009,
+          );
+          const thickness = 0.005 + 0.011 * length;
+          limb(root, neck, thickness, thickness * 0.7, 3, 0.05);
+          limb(
+            neck,
+            v(a, length * 0.89, y + (tip - y) * 0.89),
+            thickness * 0.7,
+            0.002,
+            3,
+            0.05,
           );
         }
-        point(
-          [0, tip, 0],
-          white,
-          1.16,
-          v(((i + phase) * turn) / count, 1, 9),
-          0.42,
-        );
+        deposits.push(branch);
+        fans(branch, start, end, dim);
+        if (lod === 0 && length > 0.105)
+          for (let k = 0; k < 8; k++) {
+            // A smaller spray has its own folded surface, inclination and
+            // shelter. Keep these out of the primary bough random stream.
+            const side = k % 2 ? 1 : -1;
+            const u =
+              gap + (1 - gap) * (0.21 * (k >> 1) + 0.05 + lateral() * 0.16);
+            const start = v(a, length * u, y + (tip - y) * u);
+            const direction = a + side * (0.52 + lateral() * 0.84 - 0.32 * u);
+            const reach =
+              length * (0.29 + 0.252 * lateral()) * (1.28 - 0.72 * u);
+            const tipY = Math.min(
+              1,
+              start[1] - reach * skirt * (-0.15 + 1.37 * lateral()),
+            );
+            const end = add(start, v(direction, reach, tipY - start[1]));
+            const twig = {
+              a: direction,
+              y: start[1],
+              x: start[0],
+              z: start[2],
+              tip: tipY,
+              length: reach,
+              tile: (tile + k + 1) % 4,
+              width: 1.05,
+              snow: snow * (0.64 + 0.5 * lateral()),
+              skirt: skirt * (0.81 + 0.51 * lateral()),
+            };
+            twigs.push(twig);
+            fans(twig, start, end, dim * (0.72 + 0.36 * u));
+            // Backlit against the sky, dangling needles are visible below
+            // the ledge of snow. Give each tuft a different downward sweep.
+            if (reach > 0.128) {
+              const q = direction + (fringe() - 0.5) * 0.7;
+              const tail = reach * (0.55 + 0.28 * fringe());
+              const heel = add(
+                start,
+                v(direction, reach * 0.41, (tipY - start[1]) * 0.41),
+              );
+              const to = add(
+                heel,
+                v(q, tail, -tail * (0.105 + 0.16 * fringe())),
+              );
+              const cross = q + Math.PI * 0.5;
+              const tuftTile = (k + variant) % 4;
+              for (const h of [0, 1, 2, 0, 2, 3]) {
+                const outer = h === 1 || h === 2;
+                const side = h < 2 ? -1 : 1;
+                point(
+                  add(
+                    outer ? to : heel,
+                    v(cross, side * tail * 0.54, side * 0.047 * tail),
+                  ),
+                  atlas(+outer, 0.5 + side * 0.49, tuftTile),
+                  dim * (outer ? 1.21 : 0.61),
+                  v(q, 1, 3.8),
+                  0.04,
+                );
+              }
+            }
+          }
       }
     }
-    for (let i = 0; i < 4; i++) {
-      const tip = i === 3 ? 1 : foot + (1 - foot) * (i * 0.25 + 0.41);
-      crown(i * 0.25, tip, 0.21, 4, i * 0.41);
-    }
+    // Keep the leader visible between whorls. Opaque cones in this gap
+    // left a green column when looking directly into the loaded crown.
   }
   const geo = new T.BufferGeometry();
   for (const [key, data, d] of [
@@ -568,7 +462,12 @@ function shape(family, variant, lod) {
   ])
     geo.setAttribute(key, new T.Float32BufferAttribute(data, d));
   geo.userData.bareCount = bareCount;
-  if (deposits.length) geo.userData.pillows = snowPillows(deposits, variant);
+  if (deposits.length) {
+    deposits.push(...twigs);
+    geo.userData.deposits = boughDeposits(deposits, variant, lod);
+    geo.userData.branches = deposits;
+    geo.userData.variant = variant;
+  }
   geo.computeBoundingSphere();
   return geo;
 }
@@ -580,12 +479,14 @@ function material(climate, texture) {
     vertexColors: true,
     side: T.DoubleSide,
   });
+  const grain = barkMap();
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.barkMap = { value: grain };
     shader.uniforms.forestWeather = climate;
     shader.vertexShader =
       `uniform vec4 forestWeather;
       attribute vec2 treePart;
-      varying vec2 frost;
+      varying vec4 frost, localWood;
     ` +
       shader.vertexShader
         .replace(
@@ -606,27 +507,31 @@ function material(climate, texture) {
       vec3 base=instanceMatrix[3].xyz;
       float seed=fract(dot(base.xz, vec2(.1737,.2689)));
       float exposure=treePart.y;
+      localWood=vec4(position*vec3(length(instanceMatrix[0].xyz),instanceMatrix[1].y,length(instanceMatrix[2].xyz)),seed-treePart.x);
       float focus=clamp(position.y+.12*seed,0.,1.);
       // Trunks and exposed branches keep their own bark colors year round.
       if(treePart.x < .5){
-        vColor.rgb=color.rgb;
+        vColor.rgb=color.rgb*(treePart.x<-.5?vec3(.83):vec3(.57,.66,.74));
       } else if(treePart.x > 1.5) {
         vec3 tint=mix(vec3(.156,.31,.052),vec3(.296,.418,.089),seed);
         vColor.rgb=mix(vColor.rgb,tint*color.rgb,spring);
         vec3 russet=mix(vec3(.578,.119,.015),vec3(.872,.529,.033),smoothstep(.03,.97,seed));
         vColor.rgb=mix(vColor.rgb,russet*color.rgb,autumn);
       } else {
-        vColor.rgb*=vec3(1.)+spring*vec3(.13,.24,.06)+autumn*vec3(.17,-.03,-.14)+winter*vec3(-.04,-.085,.028);
+        vColor.rgb*=vec3(1.)+spring*vec3(.13,.24,.06)+autumn*vec3(.17,-.03,-.14)+winter*vec3(-.21,-.24,-.13);
       }
       float localPack = amount + smoothstep(100.,560.,base.y)*.15 + .19*(seed-.5);
       float dCrown=distance(cameraPosition,base+vec3(0.,instanceMatrix[1].y*.55,0.));
-      float relief=1.-smoothstep(29.,43.,dCrown);
-      float powder=localPack*.61+exposure+.115*focus-.033*relief;
-      frost=vec2(smoothstep(.73,1.12,powder)*smoothstep(.0,.22,amount)*smoothstep(0.,.39,exposure),focus);
+      float bed=smoothstep(.02,.22,amount);
+      float shelter=smoothstep(.08,.45,exposure);
+      float powder=localPack*.75+exposure+.14*focus;
+      frost=vec4(smoothstep(.61,1.13,powder)*shelter*bed,focus,
+                 dCrown,bed*clamp(localPack,0.,1.));
     `,
         );
     shader.fragmentShader =
-      "varying vec2 frost;\n" +
+      barkGLSL +
+      "varying vec4 frost, localWood;\n" +
       shader.fragmentShader
         .replace(
           "#include <normal_fragment_begin>",
@@ -636,22 +541,46 @@ function material(climate, texture) {
           "#include <color_fragment>",
           `
       #include <color_fragment>
-      vec3 ice=mix(vec3(.38,.48,.58),vec3(.82,.88,.931),frost.y);
-      // Break frost at gaps in the sprays instead of whitening the full sheet.
-      float cover=frost.x;
-      if(cover>0. && vMapUv.y<.45) {
-        vec2 u=vec2(fract(vMapUv.x*4.),vMapUv.y*2.25-.5);
-        float p=(u.y+.044*sin(vMapUv.x*58.))*4.6;
-        float seam=sin(vMapUv.x*80.-u.y*12.)*.145;
-        float roll=1.-smoothstep(.55,.865,abs(p)+seam);
-        float lobe=1.-smoothstep(.64,.93,abs(u.x-.59)*2.+seam);
-        cover=smoothstep(.19,.92,frost.x+(.49*roll*lobe-.092)*smoothstep(.0,.29,frost.x));
+      if(localWood.w>=0. && frost.z<90.){
+        diffuseColor.rgb=barkColor(diffuseColor.rgb,localWood.xyz,fract(localWood.w),frost.z,step(1.,localWood.w));
       }
-      diffuseColor.rgb=mix(diffuseColor.rgb,ice,cover);
+      // A little scattered rime between the solid laps. As their relief
+      // tapers away, retain bright, rolled bands along the same branch axes.
+      if(frost.x>.001 && vMapUv.y<.45) {
+        vec2 u=vec2(fract(vMapUv.x*4.),vMapUv.y*2.25-.5);
+        float seam=sin(vMapUv.x*89.-u.y*12.)*.11;
+        float lateral=abs(u.y+.033*sin(vMapUv.x*53.));
+        float crossSection=lateral*4.25+seam;
+        float tip=abs(u.x-.54)*2.;
+        float ridge=1.-smoothstep(.23,.91,crossSection+.42*tip*tip);
+        float fill=smoothstep(.08,.62,frost.x+(.37*ridge-.115)*frost.w);
+        float tips=smoothstep(.48,.83,sampledDiffuseColor.r+.23*seam+frost.x*.31);
+        float loading=mix((.015+.14*tips)*frost.w,.94,smoothstep(64.,115.,frost.z));
+        float highlight=smoothstep(.2,.95,ridge+.27*frost.y);
+        vec3 ice=mix(vec3(.235,.306,.375),vec3(.76,.836,.91),highlight);
+        float weight=loading*fill*(.60+.4*ridge);
+        diffuseColor.rgb=mix(diffuseColor.rgb,ice,weight);
+      }
     `,
         );
   };
   return m;
+}
+
+// Share the branch buffers between the two nearest tiers. Allocate
+// the rounded mesh once, only for variants actually seen in the snow.
+function showCaps(batch, amount) {
+  const caps = batch.caps;
+  if (!caps) return;
+  caps.visible = amount > 0.01 && caps.count > 0;
+  if (caps.visible && batch.rounded) {
+    batch.soft ??= boughDeposits(
+      batch.geometry.userData.branches,
+      batch.geometry.userData.variant,
+      -1,
+    );
+    caps.geometry = batch.soft;
+  }
 }
 
 export function forestClimate(root, season, snow) {
@@ -662,9 +591,7 @@ export function forestClimate(root, season, snow) {
     Number(season === "winter"),
     T.MathUtils.clamp(snow, 0, 1),
   );
-  for (const batch of root.userData.batches)
-    if (batch.caps)
-      batch.caps.visible = climate.value.w > 0.01 && batch.caps.count > 0;
+  for (const batch of root.userData.batches) showCaps(batch, climate.value.w);
   // Trim the geometry itself so that the leafless trees also cast bare shadows.
   for (const geo of deciduous)
     geo.setDrawRange(
@@ -676,8 +603,12 @@ export function forestClimate(root, season, snow) {
 // The same eye position selects a disjoint near mesh and distant point set.
 // Bin by 48 m tile once, then touch only the tiles inside the mesh radius.
 // A few metres of eye travel between refreshes amortizes streaming costs.
+const range = { min: 292, max: 515, base: 218, factor: 8 };
 const tileSize = 48,
-  meshRange = 163;
+  meshRange = range.max;
+// Stagger transitions by height. Taller crowns stay dimensional longer.
+export const crownRange = (h) =>
+  Math.min(meshRange, Math.max(range.min, range.base + range.factor * h));
 function tileId(x, z) {
   return x * 4096 + z;
 }
@@ -686,7 +617,7 @@ export function forest(peaks, habitat) {
   const group = new T.Group();
   const climate = { value: new T.Vector4() };
   const leafy = material(climate, sprays());
-  const snow = snowMaterial(climate);
+  const snow = snowMaterial(climate, leafy.map);
   const batches = [],
     deciduous = [];
   const types = Object.values(families);
@@ -698,20 +629,25 @@ export function forest(peaks, habitat) {
       batches.push(batch);
       return batch;
     }
-    return [
-      make(0, 0),
-      make(0, 1),
-      make(0, 2),
-      make(1, 0),
-      make(1, 1),
-      make(1, 2),
-    ];
+    const levels = [0, 1, 2].map((level) =>
+      [0, 1, 2].map((v) => make(level, v)),
+    );
+    if (family !== families.hardwood)
+      levels.push(
+        levels[0].map((near) => {
+          const rounded = { ...near, rounded: true, ids: [], close: [] };
+          batches.push(rounded);
+          return rounded;
+        }),
+      );
+    return levels;
   });
   const n = peaks.length / 5;
   const centers = new T.BufferAttribute(new Float32Array(n * 3), 3);
   const sizes = new T.BufferAttribute(new Float32Array(n * 3), 3);
   const colors = new T.BufferAttribute(new Float32Array(n * 3), 3);
   const turns = new Float32Array(n * 2);
+  const variants = new Uint8Array(n);
   const cells = new Map();
   const c = new T.Color();
   for (let i = 0; i < n; i++) {
@@ -743,6 +679,7 @@ export function forest(peaks, habitat) {
       (broad ? 0.333 : 0.249) + 0.106 * rand(),
       T.SRGBColorSpace,
     );
+    variants[i] = Math.floor(rand() * 3);
     centers.setXYZ(i, x, y + height * 0.55, z);
     sizes.setXYZ(i, height, radius, types.indexOf(family));
     colors.setXYZ(i, c.r, c.g, c.b);
@@ -751,7 +688,15 @@ export function forest(peaks, habitat) {
     cells.get(k).push(i);
   }
   const anchor = new T.Vector3(0, -10000, 0);
-  const far = distant(centers, sizes, colors, climate, anchor);
+  const far = distantForest(
+    centers,
+    sizes,
+    colors,
+    climate,
+    anchor,
+    types,
+    range,
+  );
   group.userData = {
     climate,
     snow,
@@ -764,6 +709,7 @@ export function forest(peaks, habitat) {
     sizes,
     peaks,
     turns,
+    variants,
     choices,
     leafy,
     colors,
@@ -777,6 +723,10 @@ function upload(group, batch) {
   const count = batch.close.length + batch.ids.length;
   let tree = batch.mesh;
   if (!count) {
+    if (batch.caps) {
+      batch.caps.visible = false;
+      batch.caps.count = 0;
+    }
     if (tree) tree.visible = false;
     return;
   }
@@ -798,11 +748,11 @@ function upload(group, batch) {
     // All batches are limited to the neighbourhood of the eye. Their
     // changing contents don't need a new bounding volume every refresh.
     tree.frustumCulled = false;
-    if (batch.geometry.userData.pillows) {
+    if (batch.geometry.userData.deposits) {
       // The closest trees occupy a contiguous prefix of the same transforms.
       // Their attached caps ride on that buffer and cost no matrix uploads.
       const caps = new T.InstancedMesh(
-        batch.geometry.userData.pillows,
+        batch.geometry.userData.deposits,
         group.userData.snow,
         0,
       );
@@ -818,8 +768,7 @@ function upload(group, batch) {
   }
   if (batch.caps) {
     batch.caps.count = batch.close.length;
-    batch.caps.visible =
-      batch.close.length > 0 && group.userData.climate.value.w > 0.01;
+    showCaps(batch, group.userData.climate.value.w);
   }
   tree.count = count;
   tree.visible = true;
@@ -859,13 +808,36 @@ function upload(group, batch) {
   tree.instanceColor.needsUpdate = true;
 }
 
-export function updateForest(trees, target, r, eye) {
+export function updateForest(trees, target, r, eye, camera) {
   const state = trees.userData;
   const { anchor, cells, centers, sizes, choices, batches } = state;
   const view = eye ?? new T.Vector3(target.x, target.y + r * 0.83, target.z);
-  const refresh = anchor.distanceToSquared(view) > 16;
+  // Keep potential shadow casters around the camera, but upload snow
+  // only for the visible sector. Pad by the motion allowed between updates.
+  const turned =
+    camera &&
+    (!state.facing ||
+      state.facing.angleTo(camera.quaternion) > 0.062 ||
+      state.aspect !== camera.aspect ||
+      state.offset !== camera.projectionMatrix.elements[8]);
+  const refresh =
+    anchor.distanceToSquared(view) > 16 ||
+    turned ||
+    !!camera !== !!state.facing;
   if (refresh) {
     anchor.copy(view);
+    let frustum, bound;
+    if (camera) {
+      state.facing = camera.quaternion.clone();
+      state.aspect = camera.aspect;
+      state.offset = camera.projectionMatrix.elements[8];
+      const projection = camera.projectionMatrix.clone();
+      for (const i of [0, 5, 8, 9]) projection.elements[i] *= 0.81;
+      frustum = new T.Frustum().setFromProjectionMatrix(
+        projection.multiply(camera.matrixWorldInverse),
+      );
+      bound = new T.Sphere();
+    } else state.facing = null;
     for (const b of batches) b.ids.length = b.close.length = 0;
     const minX = Math.floor((view.x - meshRange) / tileSize),
       maxX = Math.floor((view.x + meshRange) / tileSize);
@@ -884,14 +856,25 @@ export function updateForest(trees, target, r, eye) {
             (south - view.z) ** 2;
           if (d2 >= meshRange ** 2) continue;
           const h = sizes.getX(i);
-          const variant =
-            Math.abs(
-              29 * Math.floor(east / 192) + 37 * Math.floor(south / 192),
-            ) % 3;
-          const detail = d2 < (53 + 0.86 * h) ** 2 ? variant : 3 + variant;
-          const batch = choices[sizes.getZ(i)][detail];
+          if (d2 >= crownRange(h) ** 2) continue;
+          const variants = choices[sizes.getZ(i)];
+          const level =
+            d2 < 38 ** 2 && variants[3]
+              ? 3
+              : d2 < (53 + 0.86 * h) ** 2
+                ? 0
+                : d2 < (126 + 1.56 * h) ** 2
+                  ? 1
+                  : 2;
+          const batch = variants[level][state.variants[i]];
           // Extra four metres cover the maximum travel before the next refresh.
-          (d2 < 47 ** 2 ? batch.close : batch.ids).push(i);
+          let nearby = d2 < 119 ** 2;
+          if (nearby && frustum) {
+            bound.center.set(east, centers.getY(i), south);
+            bound.radius = Math.hypot(h * 0.61, 2.15 * sizes.getY(i)) + 4.5;
+            nearby = frustum.intersectsSphere(bound);
+          }
+          (nearby ? batch.close : batch.ids).push(i);
         }
       }
     for (const batch of batches) upload(trees, batch);
@@ -904,184 +887,4 @@ export function updateForest(trees, target, r, eye) {
       mesh.castShadow = level < shadows;
       mesh.receiveShadow = shadows > 0;
     }
-}
-
-// Draw the growth profile in a small atlas once. Red stores relative canopy
-// light, green stores retained snow, blue separates bark from vegetation.
-function silhouettes() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 256;
-  const g = canvas.getContext("2d");
-  const rand = sequence(79579);
-  g.lineCap = "round";
-  for (const [i, family] of Object.values(families).entries()) {
-    g.save();
-    g.translate(128 * i + 64, 0);
-    function stroke(x, y, a, b, r, color) {
-      g.lineWidth = r;
-      g.strokeStyle = color;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(a, b);
-      g.stroke();
-    }
-    stroke(0, 251, 0, 31, 5, "rgb(104,0,255)");
-    if (family === families.hardwood) {
-      for (let j = 0; j < 26; j++) {
-        const y = 31 + 128 * rand(),
-          x = (rand() - 0.5) * (47 + 0.36 * y);
-        stroke(0, 190, x, y, 2, "rgb(119,30,255)");
-        for (let q = 0; q < 12; q++) {
-          const a = rand() * turn,
-            l = 16 * rand();
-          stroke(
-            x + l * Math.cos(a),
-            y + l * Math.sin(a),
-            x,
-            y,
-            7 + rand() * 12,
-            "rgb(" + (110 + rand() * 120) + ",115,0)",
-          );
-        }
-      }
-    } else {
-      const { radius, tiers, foot, sag, rise, skirt, whorl } = family;
-      for (let tier = 0; tier < tiers; tier++) {
-        const t = tier / (tiers - 1);
-        const phase = rand() * turn;
-        for (let branch = 0; branch < whorl; branch++) {
-          const a = phase + (branch * turn) / whorl + rand() * 0.4;
-          const length = radius(t) * (29 + 28 * rand());
-          const start =
-            241 * (1 - foot) * (1 - t) + 6 + 20 * (0.5 - rand()) * (1 - t);
-          const tip =
-            start +
-            length *
-              (4.7 * (sag - t * rise) - 0.15 * rand() + 0.18 * Math.sin(a));
-          const exposure = 0.22 + rand() * 0.45 + 0.25 * t;
-          const brightness = 0.57 + 0.3 * t + 0.18 * rand();
-          const dx = Math.cos(a) * length;
-          for (let j = 0; j < 21; j++) {
-            const u = (j + 0.3) / 21;
-            const x = dx * u,
-              y = start * (1 - u) + tip * u;
-            const w =
-              (0.18 + 0.33 * rand()) *
-              length *
-              (1 - 0.63 * u) *
-              (j % 2 ? 1 : -1);
-            const sideX = x + length * 0.15 * Math.cos(a) - Math.sin(a) * w;
-            const sideY = y + skirt * Math.abs(w) * (2 + rand() * 3);
-            const lum = brightness * (76 + 66 * u);
-            stroke(
-              x,
-              y,
-              sideX,
-              sideY,
-              Math.max(1.5, 4 - 2 * u),
-              "rgb(" + lum + ",12,0)",
-            );
-            if (rand() < 0.72)
-              stroke(
-                x,
-                y,
-                sideX * 0.68 + x * 0.32,
-                sideY * 0.54 + y * 0.46,
-                2.8,
-                "rgb(" + lum * 1.42 + "," + 250 * exposure + ",0)",
-              );
-          }
-          stroke(
-            0,
-            start,
-            dx,
-            tip,
-            1.45,
-            "rgb(" + 168 * brightness + "," + 255 * exposure + ",0)",
-          );
-        }
-      }
-    }
-    g.restore();
-  }
-  const texture = new T.CanvasTexture(canvas);
-  texture.flipY = false;
-  return texture;
-}
-
-// Far peaks stay in one static point buffer. Cull near trunks in the vertex
-// shader without uploading per-tree flags as the camera moves.
-function distant(centers, sizes, colors, climate, anchor) {
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", centers);
-  geo.setAttribute("dimension", sizes);
-  geo.setAttribute("color", colors);
-  const pointScale = { value: 1 };
-  const mtl = new T.ShaderMaterial({
-    uniforms: {
-      forestWeather: climate,
-      pointScale,
-      eye: { value: anchor },
-      crowns: { value: silhouettes() },
-    },
-    vertexColors: true,
-    vertexShader: `
-    uniform float pointScale;
-    uniform vec3 eye;
-    uniform vec4 forestWeather;
-    attribute vec3 dimension;
-    varying vec4 shade;
-    varying vec3 profile;
-    void main(){
-      vec4 q=modelViewMatrix*vec4(position,1.);
-      gl_Position=projectionMatrix*q;
-      vec3 delta=position-eye;
-      if(dot(delta,delta)<${meshRange * meshRange}.||q.z>=0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
-      float pitch=abs(viewMatrix[1].z);
-      float span=max(2.*dimension.y,dimension.x*sqrt(max(0.,1.-pitch*pitch))*.90);
-      gl_PointSize=max(1.,span*pointScale/-q.z);
-      profile=vec3(min(.5,dimension.y/span*1.04),pitch,dimension.z);
-      float fog=1.-exp(-.000000003844*q.z*q.z);
-      vec3 foliage=color*vec3(.96,.94,1.);
-      if(dimension.z>3.5){
-        foliage=mix(foliage*.62,vec3(.48,.25,.041),forestWeather.y);
-      }
-      shade=vec4(foliage,fog);
-    }`,
-    fragmentShader: `
-    uniform vec4 forestWeather;
-    uniform sampler2D crowns;
-    varying vec4 shade;
-    varying vec3 profile;
-    void main(){
-      float y=gl_PointCoord.y;
-      float x=(gl_PointCoord.x-.5)/profile.x;
-      if(abs(x)>1.)discard;
-      vec4 sampleTree=texture2D(crowns,vec2((.5*x+.5+profile.z)*.2,y));
-      float overhead=smoothstep(.65,.99,profile.y);
-      float disk=1.-smoothstep(.76,1.03,length(vec2(x,2.*y-1.)));
-      if(mix(sampleTree.a,disk,overhead)<.28)discard;
-      vec3 foliage = shade.rgb*mix(sampleTree.r*1.98,1.16,overhead);
-      float retention=mix(sampleTree.g,.49,overhead);
-      if(profile.z>3.5 && forestWeather.z>.5 && abs(x)>.19)discard;
-      vec3 needles=mix(foliage,vec3(.12,.079,.045),sampleTree.b);
-      float frost=smoothstep(.415,1.0,retention+.57*forestWeather.w)*smoothstep(0.,.32,forestWeather.w);
-      vec3 snow=mix(vec3(.23,.31,.4),vec3(.66,.74,.80),retention);
-      vec3 tone=mix(needles,snow,frost)*(.73+.46*(1.-y));
-      gl_FragColor=vec4(mix(tone,vec3(.66,.73,.80),shade.w),1.);
-      #include <colorspace_fragment>
-    }`,
-  });
-  const mesh = new T.Points(geo, mtl);
-  const screen = new T.Vector2();
-  mesh.onBeforeRender = (renderer, scene, camera) => {
-    pointScale.value =
-      renderer.getDrawingBufferSize(screen).y *
-      0.5 *
-      camera.projectionMatrix.elements[5];
-  };
-  mesh.name = "Distant forest";
-  mesh.frustumCulled = false;
-  return mesh;
 }

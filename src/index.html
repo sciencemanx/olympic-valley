@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Olympic Valley · Terrain Atlas</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.js",
+          "three/addons/": "./vendor/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main aria-label="Olympic Valley 3D map">
+      <canvas
+        id="map"
+        tabindex="0"
+        aria-label="3D terrain. Drag to orbit, shift-drag to pan, and scroll to zoom."
+      ></canvas>
+      <canvas id="overlay"></canvas>
+      <div id="pins"></div>
+    </main>
+    <aside>
+      <header>
+        <svg viewBox="0 0 48 38" width="44" height="36" aria-hidden="true">
+          <path
+            d="M2 33 18 5l7 12 6-10 15 26z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M4 32 18 17l6 7 7-9 13 17M10 33l8-8 6 6 7-7 9 9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.3"
+          />
+        </svg>
+        <div>
+          <h1>Olympic Valley</h1>
+          <div class="kicker">Placer County · California</div>
+        </div>
+        <button
+          id="collapse"
+          class="icon"
+          aria-label="Toggle places"
+          title="Toggle places"
+        >
+          −
+        </button>
+      </header>
+      <div id="places">
+        <div class="row">
+          <h2>Places</h2>
+          <button id="feed">Survey log ↗</button>
+        </div>
+        <nav></nav>
+        <div id="inspector"></div>
+      </div>
+    </aside>
+    <div id="tools">
+      <button id="north" title="Face grid north" aria-label="Face grid north">
+        <b>N</b
+        ><svg width="21" height="25" viewBox="0 0 24 32">
+          <path d="M12 0 4 19l8-4 8 4Z" fill="#e76539" />
+          <path d="M12 32 4 19l8-4 8 4Z" fill="#83918e" />
+        </svg>
+      </button>
+      <div class="group">
+        <button id="plus" title="Zoom in" aria-label="Zoom in">+</button
+        ><button id="minus" title="Zoom out" aria-label="Zoom out">−</button>
+      </div>
+      <button id="flat" title="Switch between plan and perspective">2D</button>
+      <button
+        id="home"
+        title="Refit selected place"
+        aria-label="Refit selected place"
+      >
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 22 22"
+          stroke="currentColor"
+          fill="none"
+          stroke-width="1.7"
+        >
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="M11 0v6m0 10v6M0 11h6m10 0h6" />
+        </svg>
+      </button>
+      <button
+        id="help"
+        title="Controls and sources"
+        aria-label="Controls and sources"
+      >
+        ?
+      </button>
+    </div>
+    <div id="loading">Building mountain relief…</div>
+    <div id="bottom">
+      <div id="layers">
+        <div class="modes">
+          <button id="photo" class="on">Aerial</button
+          ><button id="relief">Relief</button>
+        </div>
+        <button data-layer="roads" class="on">Roads</button
+        ><button data-layer="parcels" class="on">Parcels</button>
+        <button data-layer="buildings" class="on">Roofs</button
+        ><button data-layer="trees" class="on">Trees</button>
+        <button data-layer="water">Water</button>
+      </div>
+      <div class="hint">
+        Drag to orbit &nbsp; · &nbsp; Shift + drag to pan &nbsp; · &nbsp; Scroll
+        to zoom
+      </div>
+    </div>
+    <div id="readout"><span id="scale"></span><span id="elevation"></span></div>
+    <div id="credit">
+      USGS 3DEP · USDA NAIP 2024 · Placer County · Microsoft
+    </div>
+    <div id="tip" hidden></div>
+    <dialog>
+      <div class="row">
+        <h2 id="modalTitle"></h2>
+        <button class="icon" aria-label="Close" id="close">×</button>
+      </div>
+      <section></section>
+    </dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

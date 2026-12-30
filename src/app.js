@@ -1,0 +1,855 @@
+import { streets } from "./streets.js";
+import * as T from "three";
+import { OrbitControls } from "three/addons/OrbitControls.js";
+import { Terrain, estimates, scan, json } from "./world.js";
+const $ = (s) => document.querySelector(s),
+  $$ = (s) => [...document.querySelectorAll(s)];
+const canvas = $("#map"),
+  context = $("#overlay").getContext("2d"),
+  V = T.Vector3;
+const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(47, 1, 0.5, 24000);
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setClearColor(0xffffff, 0);
+const sun = new T.DirectionalLight(0xfff1d7, 2.1);
+sun.position.set(-0.55, 0.9, 0.55);
+scene.add(sun, new T.HemisphereLight(0xe7f3ff, 0xc0b6a3, 1.7));
+scene.fog = new T.FogExp2(0xcbdce0, 0.000046);
+const controls = new OrbitControls(camera, canvas);
+controls.minDistance = 12;
+controls.maxDistance = 13500;
+controls.maxPolarAngle = 1.43;
+controls.screenSpacePanning = false;
+controls.rotateSpeed = 0.65;
+controls.zoomSpeed = 1.22;
+const state = {
+  roads: true,
+  water: false,
+  parcels: true,
+  trees: true,
+  buildings: true,
+};
+let w,
+  h,
+  dpr,
+  offset,
+  active,
+  selection,
+  parcelData = [],
+  models,
+  ready = false,
+  queued = false,
+  flight,
+  pointMode = false,
+  pointObject,
+  panels,
+  stats;
+const world = new Terrain(scene, request),
+  v = new V(),
+  ray = new T.Raycaster(),
+  pointer = new T.Vector2();
+const rad = Math.PI / 180,
+  roads = [],
+  pins = [],
+  roadNames = [],
+  surveys = {},
+  held = new Set();
+let data,
+  station = null,
+  route = false,
+  roadMesh;
+function request() {
+  if (!ready || queued) return;
+  queued = true;
+  requestAnimationFrame(frame);
+}
+function resize() {
+  w = innerWidth;
+  h = innerHeight;
+  dpr = Math.min(1.75, devicePixelRatio);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h, false);
+  $("#overlay").width = w * dpr;
+  $("#overlay").height = h * dpr;
+  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  offset = w > 700 ? 130 : 0;
+  camera.aspect = w / h;
+  camera.setViewOffset(w, h, -offset, 0, w, h);
+  camera.updateProjectionMatrix();
+  request();
+}
+const distance = () => camera.position.distanceTo(controls.target);
+function pose(end, r, theta, phi, snap = false) {
+  const from = controls.target.clone(),
+    s = new T.Spherical().setFromVector3(camera.position.clone().sub(from));
+  const diff = Math.atan2(Math.sin(theta - s.theta), Math.cos(theta - s.theta));
+  flight = {
+    start: performance.now(),
+    from,
+    end,
+    s,
+    r,
+    theta: s.theta + diff,
+    phi,
+    ms:
+      snap || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 670,
+  };
+  request();
+}
+function move(t) {
+  const f = flight;
+  const k = f.ms ? Math.min(1, Math.max(0, (t - f.start) / f.ms)) : 1;
+  const u = k * k * (3 - 2 * k),
+    mix = (a, b) => a + (b - a) * u;
+  controls.target.lerpVectors(f.from, f.end, u);
+  camera.position
+    .setFromSphericalCoords(
+      mix(f.s.radius, f.r),
+      mix(f.s.phi, f.phi),
+      mix(f.s.theta, f.theta),
+    )
+    .add(controls.target);
+  if (k === 1) flight = null;
+  controls.update();
+}
+function face(
+  az = controls.getAzimuthalAngle(),
+  phi = controls.getPolarAngle(),
+  r = distance(),
+) {
+  pose(controls.target.clone(), Math.max(12, Math.min(13500, r)), az, phi);
+}
+function toggleScan(on) {
+  pointMode = on;
+  document.body.dataset.scan = on ? "loading" : "off";
+  if (pointObject) pointObject.visible = false;
+  if (!on) return;
+  const key = active.id;
+  scan(key)
+    .then((obj) => {
+      if (!pointMode || active.id !== key) {
+        obj.geometry.dispose();
+        obj.material.dispose();
+        return;
+      }
+      if (pointObject) {
+        scene.remove(pointObject);
+        pointObject.geometry.dispose();
+        pointObject.material.dispose();
+      }
+      pointObject = obj;
+      document.body.dataset.scan = "ready";
+      scene.add(obj);
+      request();
+    })
+    .catch(fail);
+}
+function detail() {
+  const box = $("#inspector"),
+    a = active;
+  box.replaceChildren();
+  function add(tag, text, cls = "") {
+    const el = document.createElement(tag);
+    el.className = cls;
+    el.textContent = text;
+    box.append(el);
+    return el;
+  }
+  if (selection && selection.id !== a.apn) {
+    add("div", "County parcel", "meta");
+    add("h3", selection.name || "Unaddressed parcel");
+    add(
+      "div",
+      selection.id + " · " + selection.area.toLocaleString() + " m²",
+      "apn",
+    );
+    add("p", "Approximate GIS boundary. Overlapping records may share a site.");
+    add("button", "Clear selection", "link").onclick = () => {
+      selection = null;
+      detail();
+      request();
+    };
+    return;
+  }
+  add(
+    "div",
+    a.state + "  /  " + Math.round(a.elevation).toLocaleString() + " m",
+    "meta",
+  );
+  add("h3", a.title);
+  if (a.apn) add("div", "APN " + a.apn, "apn");
+  add(
+    "p",
+    pointMode
+      ? stats[a.id].toLocaleString() +
+          " LiDAR returns colored by height above ground. Building and tree estimates are hidden."
+      : a.summary,
+  );
+  const row = add("div", "", "actions");
+  function action(label, fn, cls = "") {
+    const b = document.createElement("button");
+    b.className = cls;
+    b.textContent = label;
+    b.onclick = fn;
+    row.append(b);
+  }
+  if (a.apn)
+    action(
+      pointMode ? "Exit LiDAR" : "View LiDAR",
+      () => {
+        toggleScan(!pointMode);
+        detail();
+        request();
+      },
+      pointMode ? "on" : "",
+    );
+  if (a.apn)
+    action(
+      route ? "Hide trace" : "Site trace",
+      () => {
+        route = !route;
+        if (route) {
+          const [x, y] = a.id === "painted" ? a.center : a.xy;
+          pose(
+            new V(x, world.grade(x, y), -y),
+            a.id === "painted" ? 92 : 150,
+            0,
+            0.001,
+          );
+        } else face(a.camera[2] * rad, (90 - a.camera[1]) * rad, a.camera[0]);
+        detail();
+        request();
+      },
+      route ? "on" : "",
+    );
+  action("Evidence ↗", () => dialog("evidence"));
+  if (a.apn && route) add("p", surveys[a.id].basis);
+  if (["winding", "olympic", "painted"].includes(a.id)) {
+    const record = surveys[a.id === "painted" ? "court" : a.id],
+      profile = record.profile;
+    const heights = profile.map((p) => p[2]),
+      low = Math.min(...heights),
+      high = Math.max(...heights);
+    const left =
+        a.id === "winding"
+          ? "Olympic Valley Rd"
+          : a.id === "painted"
+            ? "Winding Creek"
+            : "SR 89",
+      right =
+        a.id === "winding"
+          ? "Upper bend"
+          : a.id === "painted"
+            ? "Court end"
+            : "Shirley Canyon";
+    const wrap = add("div", "", "profile");
+    const chart = profile
+      .map((p, i) =>
+        [
+          (i * 240) / (profile.length - 1),
+          30 - ((p[2] - low) * 25) / (high - low),
+        ].join(","),
+      )
+      .join(" ");
+    wrap.innerHTML =
+      '<div class="row"><h2>Ground profile</h2><output>' +
+      record.length.toLocaleString() +
+      ' m</output></div><svg viewBox="0 0 240 34" preserveAspectRatio="none"><polygon points="0,34 ' +
+      chart +
+      ' 240,34" fill="#cbded0"/><polyline points="' +
+      chart +
+      '" fill="none" stroke="#487663" stroke-width="1.4"/></svg><input aria-label="Follow road" type="range" value="0" min="0" max="' +
+      (profile.length - 1) +
+      '"><div class="row"><span>' +
+      left +
+      "</span><span>" +
+      right +
+      "</span></div>";
+    const input = wrap.querySelector("input");
+    function follow() {
+      const i = +input.value;
+      station = profile[i];
+      const [x, y, z] = station;
+      const r = a.id === "painted" ? 78 : 305;
+      wrap.querySelector("output").textContent =
+        Math.round((i * record.length) / (profile.length - 1)) +
+        " m · " +
+        Math.round(z + 1800).toLocaleString() +
+        " m elev.";
+      pose(new V(x, z, -y), r, 0, 0.67, true);
+    }
+    input.oninput = follow;
+    input.onpointerdown = follow;
+  }
+}
+function choose(id, snap = false) {
+  const a = data.sites.find((s) => s.id === id) || data.sites[0];
+  station = null;
+  route = false;
+  $("#tip").hidden = true;
+  active = a;
+  selection = parcelData.find((p) => p.id === a.apn);
+  toggleScan(false);
+  const [x, y] = a.id === "painted" ? a.center : a.xy;
+  const [r, tilt, angle] = a.camera;
+  const center = new V(x, world.grade(x, y) + (a.apn ? 3 : 0), -y);
+  pose(
+    center,
+    r * (w < 700 ? 1.36 : Math.min(1.45, Math.max(1, (1.22 * h) / (w - 330)))),
+    angle * rad,
+    (90 - tilt) * rad,
+    snap,
+  );
+  for (const el of $$("nav button,.pin"))
+    el.classList.toggle("active", el.dataset.place === a.id);
+  history.replaceState(null, "", "#" + a.id);
+  if (w <= 700) collapse(true);
+  $("aside").scrollTop = 0;
+  detail();
+  request();
+}
+function collapse(hide) {
+  $("#places").hidden = hide;
+  $("#collapse").textContent = hide ? "+" : "−";
+  request();
+}
+function dialog(which) {
+  const box = $("dialog section");
+  box.replaceChildren();
+  function add(tag, text) {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    box.append(el);
+    return el;
+  }
+  function link(title, url) {
+    const a = add("a", title + " ↗");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    box.append(document.createElement("br"));
+  }
+  $("#modalTitle").textContent =
+    which === "log"
+      ? "Survey log"
+      : which === "help"
+        ? "Explore the terrain"
+        : "Evidence · " + active.title;
+  if (which === "log") {
+    for (const item of panels.activity) {
+      add("h3", item.title);
+      add("p", item.text);
+    }
+    add(
+      "p",
+      data.parcelCount.toLocaleString() +
+        " distinct parcel identifiers in the window. Counts include neighboring areas.",
+    );
+  } else if (which === "help") {
+    add("h3", "Moving around");
+    add(
+      "p",
+      "Drag to orbit. Shift-drag or right-drag to pan. Scroll or pinch to zoom. Use W A S D to move and 1–6 to visit places. Choose a lot for its county record. Escape clears the selection.",
+    );
+    add("h3", "Survey layers");
+    add(
+      "p",
+      "Relief shows 20 m contours and estimated road widths. The camera uses grid north. Heights are NAVD88 metres. Road and water lines are map overlays. Parcel edges appear at neighborhood scale.",
+    );
+    add(
+      "p",
+      "Drag the profile slider to follow the road at ground elevation. A site trace shows the candidate roof edge and approximate driveway axis.",
+    );
+    add(
+      "p",
+      "Roofs and trees are LiDAR estimates. Open either address and choose View LiDAR for direct returns. The upper neighborhood has documented gated access.",
+    );
+  } else {
+    const item = panels[active.id];
+    add("h3", active.type);
+    add("p", active.summary);
+    add(
+      "div",
+      active.lnglat[1].toFixed(6) +
+        "° N · " +
+        (-active.lnglat[0]).toFixed(6) +
+        "° W",
+    );
+    if (active.apn) {
+      add(
+        "p",
+        "APN " + active.apn + " · " + active.area.toLocaleString() + " m²",
+      );
+      link("Assessor map", active.map);
+    }
+    for (const text of item.facts) add("p", text);
+    add("h3", "Open work");
+    add("p", active.next);
+    for (const [title, url] of item.sources) link(title, url);
+  }
+  add("h3", "Sources and limits");
+  add(
+    "p",
+    "USGS 3DEP · USDA NAIP, August 2024 · Placer County GIS · Microsoft US Building Footprints. Approximate context only. Access and lane permissions are not encoded.",
+  );
+  for (const [title, url] of panels.shared) link(title, url);
+  $("dialog").showModal();
+}
+function prepareUI() {
+  data.sites.forEach((a, i) => {
+    const b = document.createElement("button");
+    b.innerHTML =
+      "<span>0" +
+      (i + 1) +
+      "</span>" +
+      a.title +
+      '<i class="' +
+      (i < 3 ? "verified" : "") +
+      '"></i>';
+    b.dataset.place = a.id;
+    b.onclick = () => choose(a.id);
+    $("nav").append(b);
+    if ([1, 2, 3].includes(i)) {
+      const el = document.createElement("button");
+      el.className = "pin";
+      el.textContent = a.title;
+      el.dataset.place = a.id;
+      el.onclick = () => choose(a.id);
+      $("#pins").append(el);
+      pins.push({ a, el });
+    }
+  });
+  $("#collapse").onclick = () => collapse(!$("#places").hidden);
+  $("#close").onclick = () => $("dialog").close();
+  $("#feed").onclick = () => dialog("log");
+  $("#help").onclick = () => dialog("help");
+  $("#north").onclick = () => face(0);
+  $("#home").onclick = () => choose(active.id);
+  $("#flat").onclick = () =>
+    face(0, controls.getPolarAngle() < 0.05 ? 0.89 : 0.001);
+  $("#plus").onclick = () => face(undefined, undefined, distance() * 0.57);
+  $("#minus").onclick = () => face(undefined, undefined, distance() * 1.7);
+  for (const b of $$("[data-layer]"))
+    b.onclick = () => {
+      const k = b.dataset.layer;
+      if (pointMode && ["trees", "buildings"].includes(k)) {
+        toggleScan(false);
+        state[k] = true;
+        detail();
+      } else state[k] = !state[k];
+      request();
+    };
+  for (const id of ["photo", "relief"])
+    $("#" + id).onclick = () => {
+      world.setMode(id === "relief");
+      for (const b of $$(".modes button"))
+        b.classList.toggle("on", b.id === id);
+      request();
+    };
+  addEventListener("resize", resize);
+  addEventListener("hashchange", () => choose(location.hash.slice(1)));
+  controls.addEventListener("start", () => {
+    flight = null;
+    station = null;
+    $("#tip").hidden = true;
+  });
+  controls.addEventListener("change", request);
+  addEventListener("keydown", (e) => {
+    if ($("dialog").open) return;
+    if (e.key === "Escape") {
+      route = false;
+      station = null;
+      selection = null;
+      toggleScan(false);
+      detail();
+      request();
+    }
+    if ("123456".includes(e.key) && e.key.length === 1)
+      choose(data.sites[+e.key - 1].id);
+    if (
+      !e.metaKey &&
+      !e.ctrlKey &&
+      ["w", "a", "s", "d"].includes(e.key.toLowerCase())
+    ) {
+      flight = null;
+      held.add(e.key.toLowerCase());
+      request();
+    }
+  });
+  addEventListener("keyup", (e) => held.delete(e.key.toLowerCase()));
+  addEventListener("blur", () => held.clear());
+  let down = null;
+  canvas.addEventListener("pointerdown", (e) => {
+    down = [e.clientX, e.clientY];
+    $("#tip").hidden = true;
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (
+      e.button === 0 &&
+      down &&
+      Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 4
+    ) {
+      const p = pick(e);
+      if (p) {
+        route = false;
+        station = null;
+        const site = data.sites.find((a) => a.apn === p.id);
+        if (site) choose(site.id);
+        else {
+          selection = p;
+          toggleScan(false);
+          detail();
+          collapse(false);
+        }
+      } else {
+        selection = null;
+        detail();
+      }
+      request();
+    }
+    down = null;
+  });
+  canvas.addEventListener("pointerleave", () => ($("#tip").hidden = true));
+  canvas.addEventListener("pointermove", (e) => {
+    const tip = $("#tip");
+    tip.hidden = true;
+    if (e.buttons || distance() > 1800 || !state.parcels || flight) return;
+    const p = pick(e);
+    if (p) {
+      tip.textContent = p.name || p.id;
+      tip.style.left = Math.max(6, Math.min(w - 260, e.clientX + 14)) + "px";
+      tip.style.top = Math.min(h - 60, e.clientY + 14) + "px";
+      tip.hidden = false;
+    }
+  });
+}
+function inside(r, x, y) {
+  let hit = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [a, b] = r[i],
+      [c, d] = r[j];
+    if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) hit = !hit;
+  }
+  return hit;
+}
+function pick(e) {
+  if (!ready || !state.parcels || distance() > 1800) return;
+  pointer.set((e.clientX / w) * 2 - 1, 1 - (e.clientY / h) * 2);
+  ray.setFromCamera(pointer, camera);
+  const { origin: o, direction: d } = ray.ray;
+  if (d.y >= 0) return;
+  let t = 0;
+  for (let i = 0; i < 60; i++) {
+    const x = o.x + t * d.x,
+      y = -o.z - t * d.z,
+      dz = o.y + t * d.y - world.grade(x, y);
+    if (Math.abs(dz) < 0.05)
+      return parcelData.find(
+        (p) =>
+          x >= p.x1 &&
+          x <= p.x2 &&
+          y >= p.y1 &&
+          y <= p.y2 &&
+          inside(p.rings[0], x, y) &&
+          !p.rings.slice(1).some((r) => inside(r, x, y)),
+      );
+    t += dz / Math.max(0.5, -d.y);
+  }
+}
+function project(x, y, dz = 0.3) {
+  v.set(x, world.grade(x, y) + dz, -y).project(camera);
+  if (v.z > 1 || v.z < -1) return false;
+  v.x = ((v.x + 1) * w) / 2;
+  v.y = ((1 - v.y) * h) / 2;
+  return true;
+}
+function line(path) {
+  let start = true;
+  for (const p of path) {
+    if (!project(p[0], p[1])) {
+      start = true;
+      continue;
+    }
+    if (start) context.moveTo(v.x, v.y);
+    else context.lineTo(v.x, v.y);
+    start = false;
+  }
+}
+function stroke(color, width) {
+  context.strokeStyle = color;
+  context.lineWidth = width;
+  context.stroke();
+}
+function intersects(p, x, y, d) {
+  return p.x2 >= x - d && p.x1 <= x + d && p.y2 >= y - d && p.y1 <= y + d;
+}
+function drawOverlay(r) {
+  const ctx = context,
+    x = controls.target.x,
+    y = -controls.target.z;
+  ctx.clearRect(0, 0, w, h);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (state.parcels && r < 1800) {
+    ctx.beginPath();
+    for (const p of parcelData)
+      if (intersects(p, x, y, 1.25 * r)) p.rings.forEach(line);
+    stroke("rgba(255,249,211," + Math.min(0.44, (1800 - r) / 2400) + ")", 0.85);
+  }
+  if (selection && state.parcels) {
+    ctx.beginPath();
+    selection.rings.forEach(line);
+    ctx.fillStyle = "#ffbf532e";
+    ctx.fill("evenodd");
+    stroke("#fff2b3", 2.2);
+  }
+  if (state.water) {
+    ctx.beginPath();
+    data.water.forEach((p) => line(p.xy));
+    stroke("#6bdcffc9", 2.5);
+  }
+  if (state.roads) {
+    for (let level = 0; level < 3; level++) {
+      ctx.beginPath();
+      for (const p of roads)
+        if (p.level === level && intersects(p, x, y, 2 * r)) line(p.xy);
+      const weight = [1.35, 2.3, 3.5][level] * Math.min(1, 3500 / r + 0.23);
+      stroke("#28271e59", weight + 1.5);
+      stroke(["#fff7dfb0", "#ffda92e0", "#ffac48"][level], weight);
+    }
+  }
+  if (route && active.apn) {
+    const s = surveys[active.id];
+    ctx.beginPath();
+    line(s.outline);
+    stroke("#4a291bd1", 4);
+    stroke("#ffcf84", 2);
+    ctx.beginPath();
+    line(s.profile);
+    ctx.setLineDash([6, 5]);
+    stroke("#223532", 4.3);
+    stroke("#abffed", 2.3);
+    ctx.setLineDash([]);
+  }
+  if (station && project(station[0], station[1])) {
+    ctx.beginPath();
+    ctx.arc(v.x, v.y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = "#df6c31";
+    ctx.fill();
+    stroke("#fff", 2.5);
+  }
+  const occupied = [];
+  function place(px, py, width, height) {
+    const x = px - width / 2,
+      y = py - height / 2;
+    if (
+      x < 3 ||
+      x + width > w - 4 ||
+      y < 4 ||
+      y + height > h - 43 ||
+      occupied.some(
+        (b) => x < b[2] && x + width > b[0] && y < b[3] && y + height > b[1],
+      )
+    )
+      return false;
+    occupied.push([x - 3, y - 3, x + width + 3, y + height + 3]);
+    return true;
+  }
+  const a = $("aside").getBoundingClientRect();
+  occupied.push(
+    [0, 0, a.right + 3, a.bottom + 4],
+    [w - 79, 0, w, 360],
+    [w / 2 - 275, h - 94, w / 2 + 275, h],
+  );
+  for (const { a, el } of [...pins].sort(
+    (p, q) => Number(q.a === active) - Number(p.a === active),
+  )) {
+    const [east, north] = a.xy;
+    el.hidden =
+      (route && a === active) ||
+      r > 5600 ||
+      !project(east, north, 1) ||
+      !place(v.x, v.y - 37, a.title.length * 7 + 23, 54);
+    if (!el.hidden) {
+      el.style.left = v.x + "px";
+      el.style.top = v.y - 20 + "px";
+    }
+  }
+  if (!state.roads) return;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const l of roadNames) {
+    if (
+      (r > 2200 && !l.major) ||
+      (r > 5100 && !l.main) ||
+      (!l.major && l.length < r * 0.12) ||
+      !project(...l.xy)
+    )
+      continue;
+    const font = l.main ? 13 : l.major ? 12 : 11;
+    ctx.font = "600 " + font + "px -apple-system, sans-serif";
+    const dy = v.y - 11;
+    if (!place(v.x, dy, ctx.measureText(l.text).width + 10, font + 6)) continue;
+    ctx.lineWidth = 3.3;
+    ctx.strokeStyle = "#152723d9";
+    ctx.strokeText(l.text, v.x, dy);
+    ctx.fillStyle = l.main ? "#ffdfa2" : "#fffef2";
+    ctx.fillText(l.text, v.x, dy);
+  }
+}
+function range(p) {
+  const path = p.rings?.[0] || p.xy;
+  const x = path.map((v) => v[0]),
+    y = path.map((v) => v[1]);
+  Object.assign(p, {
+    x1: Math.min(...x),
+    x2: Math.max(...x),
+    y1: Math.min(...y),
+    y2: Math.max(...y),
+  });
+  return p;
+}
+let last = 0;
+function frame(t) {
+  queued = false;
+  if (flight) move(t);
+  const az = controls.getAzimuthalAngle(),
+    r = distance();
+  if (held.size) {
+    const dx = held.has("d") - held.has("a"),
+      dy = held.has("s") - held.has("w");
+    const shift = new V(dx, 0, dy)
+      .applyAxisAngle(new V(0, 1, 0), az)
+      .multiplyScalar(Math.min(42, t - last) * r * 0.00056);
+    camera.position.add(shift);
+    controls.target.add(shift);
+  }
+  last = t;
+  if (!flight) {
+    const p = controls.target,
+      old = p.clone();
+    p.x = T.MathUtils.clamp(p.x, -7950, 2450);
+    p.z = T.MathUtils.clamp(p.z, -3950, 2700);
+    p.y = world.grade(p.x, -p.z) + (r < 250 ? 2 : 0);
+    camera.position.add(p.clone().sub(old));
+    camera.position.y = Math.max(
+      camera.position.y,
+      world.grade(camera.position.x, -camera.position.z) + 4,
+    );
+    controls.update();
+  }
+  camera.near = Math.max(0.36, r * 0.003);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  if (models) {
+    models.buildings.visible = state.buildings && !pointMode;
+    models.trees.visible = state.trees && !pointMode && r < 5400;
+    if (models.trees.visible)
+      for (const tree of models.trees.children) {
+        const d = tree.boundingSphere.center.distanceTo(controls.target);
+        tree.visible =
+          d <
+          Math.min(2200, Math.max(510, r * 1.3)) + tree.boundingSphere.radius;
+        tree.geometry =
+          r < 540 && d < 310 ? tree.userData.detail : tree.userData.canopy;
+      }
+  }
+  if (roadMesh) roadMesh.visible = state.roads && world.relief;
+  renderer.render(scene, camera);
+  drawOverlay(r);
+  $("#north").style.transform = "rotate(" + az + "rad)";
+  $("#flat").textContent = controls.getPolarAngle() < 0.05 ? "3D" : "2D";
+  const unit = (2 * r * Math.tan((camera.fov * rad) / 2)) / h;
+  const size =
+    [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
+      .filter((n) => n / unit < 113)
+      .at(-1) || 1;
+  $("#scale").textContent = size >= 1000 ? size / 1000 + " km" : size + " m";
+  $("#scale").style.width = size / unit + "px";
+  $("#elevation").textContent =
+    Math.round(
+      world.grade(controls.target.x, -controls.target.z) + 1800,
+    ).toLocaleString() + " m elevation";
+  for (const b of $$("[data-layer]")) {
+    const k = b.dataset.layer,
+      on = state[k] && !(pointMode && ["trees", "buildings"].includes(k));
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  }
+  if (flight || held.size) request();
+}
+function fail(e) {
+  console.error(e);
+  $("#loading").hidden = false;
+  $("#loading").textContent = "Unable to load map data. Check the local build.";
+}
+async function boot() {
+  resize();
+  [data, panels, stats] = await Promise.all([
+    json("map.json"),
+    json("evidence.json"),
+    json("estimates.json"),
+    world.load(),
+  ]);
+  await Promise.all(
+    data.sites.map(async (s) => {
+      if (s.apn) surveys[s.id] = await json("lot/" + s.apn + ".json");
+      else if (["winding", "olympic"].includes(s.id))
+        surveys[s.id] = await json("street/" + s.id + ".json");
+    }),
+  );
+  surveys.court = await json("street/court.json");
+  for (const p of data.roads) {
+    p.level = [
+      "WINDING CREEK RD",
+      "PAINTED ROCK CT",
+      "OLYMPIC VALLEY RD",
+    ].includes(p.name)
+      ? 2
+      : data.network.includes(p.name) || p.name === "RIVER RD"
+        ? 1
+        : 0;
+    roads.push(range(p));
+  }
+  for (const l of data.labels) {
+    l.main = [
+      "WINDING CREEK RD",
+      "PAINTED ROCK CT",
+      "OLYMPIC VALLEY RD",
+      "RIVER RD",
+    ].includes(l.name);
+    l.major = l.main || data.network.includes(l.name);
+    l.text = l.name.toLowerCase().replace(/\b\w/g, (s) => s.toUpperCase());
+    roadNames.push(l);
+  }
+  roadNames.sort(
+    (a, b) => b.main - a.main || b.major - a.major || b.length - a.length,
+  );
+  camera.position.set(0, 1100, 450);
+  controls.update();
+  prepareUI();
+  ready = true;
+  choose(location.hash.slice(1), true);
+  $("#loading").hidden = true;
+  await new Promise(requestAnimationFrame);
+  performance.mark("terrain");
+  await Promise.all([
+    world.refine(controls.target),
+    estimates(scene).then((m) => {
+      models = m;
+      request();
+    }),
+    json("parcels.json").then((p) => {
+      parcelData = p.map(range);
+      selection = parcelData.find((p) => p.id === active.apn);
+      request();
+    }),
+  ]);
+  roadMesh = streets(world, roads);
+  scene.add(roadMesh);
+  request();
+  await new Promise(requestAnimationFrame);
+  performance.mark("survey");
+  document.body.dataset.ready = "true";
+}
+boot().catch(fail);

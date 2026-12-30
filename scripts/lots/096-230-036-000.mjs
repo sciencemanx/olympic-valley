@@ -52,7 +52,8 @@ export function build({ grade, lod }) {
   // Batch flat surfaces by color. Kept separate from closed structural volumes.
   const batches = new Map();
   function quad(group, c, a, b, d, e) {
-    const key = group.name + c;
+    // Panels with the same color can have different world transforms.
+    const key = group.id + "/" + c;
     if (!batches.has(key)) batches.set(key, { group, c, p: [] });
     const { p } = batches.get(key);
     // Hip tips and 7 glyph sections terminate in triangles.
@@ -264,6 +265,7 @@ export function build({ grade, lod }) {
   // freestanding sign awaits a surveyed position and is intentionally omitted.
   function logo(x, y, z, size, rot = 0) {
     const panel = new T.Group();
+    panel.name = rot ? "Highway sign" : "Fascia sign";
     signs.add(panel);
     panel.position.set(x, z, -y);
     panel.rotation.y = rot;

@@ -38,6 +38,10 @@ def publish(kind, key):
         )
         optical = sh.LineString(spec["drive"])
         assert lot.covers(sh.Point(np.array(optical.coords[-1]) + [E, N]))
+        model = OUT / kind / key / "model.json"
+        if not model.exists():
+            model.parent.mkdir(parents=True, exist_ok=True)
+            write(f"lot/{key}/model.json", None)
         packet = dict(
             apn=key,
             object=spec["object"],

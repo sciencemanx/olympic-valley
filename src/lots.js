@@ -1,0 +1,85 @@
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { json } from "./world.js";
+
+// Keep each estimate visible until its local replacement is decoded.
+export async function lots(sites, models, camera, terrain, request) {
+  const root = models.buildings;
+  const ranges = await json("ranges.json");
+  const entries = [];
+  const loader = new GLTFLoader();
+  for (const s of sites.filter((s) => s.apn)) {
+    const dir = "lot/" + s.apn + "/";
+    const manifest = await json(dir + "model.json");
+    if (!manifest) continue;
+    if (manifest.apn !== s.apn || !ranges[manifest.object])
+      throw Error("Model does not match the lot survey");
+    const [x, y] = s.center;
+    entries.push({
+      s,
+      dir,
+      manifest,
+      x,
+      y,
+      z: terrain.grade(x, y) + 4,
+      loaded: new Map(),
+    });
+  }
+  // The shared mesh has nonindexed contiguous triangle runs per candidate.
+  const base = root.children.slice();
+  function mask() {
+    base.forEach((obj, index) => {
+      const g = obj.geometry;
+      if (!Array.isArray(obj.material)) obj.material = [obj.material];
+      g.clearGroups();
+      let start = 0;
+      const cuts = entries
+        .filter((e) => e.current)
+        .map((e) => ranges[e.manifest.object][index])
+        .sort((a, b) => a[0] - b[0]);
+      for (const [a, n] of cuts) {
+        if (a > start) g.addGroup(start, a - start, 0);
+        start = a + n;
+      }
+      if (start < g.attributes.position.count)
+        g.addGroup(start, g.attributes.position.count - start, 0);
+    });
+  }
+  function display(e, obj, lod) {
+    if (e.current === obj) return;
+    if (e.current) e.current.visible = false;
+    const first = !e.current;
+    e.current = obj;
+    obj.visible = true;
+    if (first) mask();
+    document.body.dataset[e.s.id] = String(lod);
+  }
+  function update() {
+    if (!root.visible) return;
+    for (const e of entries) {
+      const p = camera.position,
+        d = Math.hypot(p.x - e.x, p.y - e.z, p.z + e.y);
+      const lod = e.manifest.levels.findLastIndex((l) => d >= l.distance);
+      const l = e.manifest.levels[lod];
+      if (e.loaded.has(lod)) display(e, e.loaded.get(lod), lod);
+      else if (!e.pending) {
+        e.pending = true;
+        loader
+          .loadAsync(e.dir + l.file)
+          .then(({ scene }) => {
+            scene.visible = false;
+            root.add(scene);
+            e.loaded.set(lod, scene);
+            e.pending = false;
+            request();
+          })
+          .catch((err) => {
+            console.error(err);
+            document.querySelector("#loading").hidden = false;
+            document.querySelector("#loading").textContent =
+              "Lot unavailable · " + e.s.title;
+          });
+      }
+    }
+  }
+  return update;
+}

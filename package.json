@@ -7,7 +7,8 @@
     "build": ".venv/bin/python scripts/build.py",
     "preview": ".venv/bin/python scripts/serve.py",
     "test": "node scripts/test.mjs",
-    "publish:survey": ".venv/bin/python scripts/publish.py"
+    "publish:survey": ".venv/bin/python scripts/publish.py",
+    "publish:lot": "node scripts/lots.mjs"
   },
   "dependencies": {
     "three": "0.188.0"

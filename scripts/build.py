@@ -1,6 +1,7 @@
 """Rebuild independent layers. Only published assets go under dist."""
 
 import argparse
+import subprocess
 from pathlib import Path
 from shutil import copyfile
 
@@ -23,6 +24,14 @@ def ui():
         "LICENSE",
     ]:
         copyfile(src / p, v / Path(p).name)
+    for name in [
+        "loaders/GLTFLoader.js",
+        "utils/BufferGeometryUtils.js",
+        "utils/SkeletonUtils.js",
+    ]:
+        dst = v / name
+        dst.parent.mkdir(exist_ok=True)
+        copyfile(src / "examples/jsm" / name, dst)
     for p in Path("src").iterdir():
         if p.is_file():
             copyfile(p, OUT / p.name)
@@ -37,6 +46,7 @@ if __name__ == "__main__":
         "estimates": estimates.publish,
         "sites": publish.all_sites,
         "ui": ui,
+        "lots": lambda: subprocess.run(["node", "scripts/lots.mjs"], check=True),
     }
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", choices=tasks)

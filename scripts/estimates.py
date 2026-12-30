@@ -104,6 +104,14 @@ def publish():
                 meshes.append(result)
     info, roofs, walls = zip(*meshes)
     assert any(r["id"] == 10116709 for r in info)
+    # Retain draw ranges for fallback meshes. A lot GLB replaces only its own footprint.
+    ranges = {}
+    roof_offset = wall_offset = 0
+    for report, top, side in meshes:
+        ranges[report["id"]] = [[roof_offset, len(top)], [wall_offset, len(side)]]
+        roof_offset += len(top)
+        wall_offset += len(side)
+    write("ranges.json", ranges)
     for name, group in [("tops", roofs), ("sides", walls)]:
         np.concatenate(group).astype("<f4").tofile(OUT / (name + ".bin"))
     # Project the orthophoto onto estimate roof vertices. Blend toward the

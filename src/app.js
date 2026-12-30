@@ -1,3 +1,4 @@
+import { lots } from "./lots.js";
 import { streets } from "./streets.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
@@ -40,6 +41,7 @@ let w,
   ready = false,
   queued = false,
   flight,
+  updateLots,
   pointMode = false,
   pointObject,
   panels,
@@ -224,6 +226,18 @@ function detail() {
     );
   action("Evidence ↗", () => dialog("evidence"));
   if (a.apn && route) add("p", surveys[a.id].basis);
+  const views = panels[a.id].views;
+  if (views?.length) {
+    const line = add("div", "", "references");
+    for (const [title, url] of views) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = title + " ↗";
+      line.append(link);
+    }
+  }
   if (["winding", "olympic", "painted"].includes(a.id)) {
     const record = surveys[a.id === "painted" ? "court" : a.id],
       profile = record.profile;
@@ -326,7 +340,7 @@ function dialog(which) {
     const a = add("a", title + " ↗");
     a.href = url;
     a.target = "_blank";
-    a.rel = "noopener";
+    a.rel = "noopener noreferrer";
     box.append(document.createElement("br"));
   }
   $("#modalTitle").textContent =
@@ -383,6 +397,10 @@ function dialog(which) {
       link("Assessor map", active.map);
     }
     for (const text of item.facts) add("p", text);
+    for (const [title, body] of item.sections || []) {
+      add("h3", title);
+      add("p", body);
+    }
     add("h3", "Open work");
     add("p", active.next);
     for (const [title, url] of item.sources) link(title, url);
@@ -404,7 +422,7 @@ function prepareUI() {
       "</span>" +
       a.title +
       '<i class="' +
-      (i < 3 ? "verified" : "") +
+      (panels[a.id].views?.length ? "verified" : "") +
       '"></i>';
     b.dataset.place = a.id;
     b.onclick = () => choose(a.id);
@@ -600,7 +618,7 @@ function drawOverlay(r) {
     ctx.beginPath();
     selection.rings.forEach(line);
     ctx.fillStyle = "#ffbf532e";
-    ctx.fill("evenodd");
+    if (r > 148 || route) ctx.fill("evenodd");
     stroke("#fff2b3", 2.2);
   }
   if (state.water) {
@@ -666,7 +684,7 @@ function drawOverlay(r) {
   )) {
     const [east, north] = a.xy;
     el.hidden =
-      (route && a === active) ||
+      (a === active && (route || (a.apn && r < 148))) ||
       r > 5600 ||
       !project(east, north, 1) ||
       !place(v.x, v.y - 37, a.title.length * 7 + 23, 54);
@@ -755,6 +773,7 @@ function frame(t) {
       }
   }
   if (roadMesh) roadMesh.visible = state.roads && world.relief;
+  updateLots?.();
   renderer.render(scene, camera);
   drawOverlay(r);
   $("#north").style.transform = "rotate(" + az + "rad)";
@@ -845,6 +864,7 @@ async function boot() {
       request();
     }),
   ]);
+  updateLots = await lots(data.sites, models, camera, world, request);
   roadMesh = streets(world, roads);
   scene.add(roadMesh);
   request();

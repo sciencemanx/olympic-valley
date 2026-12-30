@@ -6,7 +6,7 @@ import json
 import subprocess
 from pathlib import Path
 
-STREETS = ("winding", "entrance", "signals")
+STREETS = ("winding", "entrance", "signals", "torch")
 
 
 def publish_street(key):

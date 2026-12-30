@@ -103,6 +103,7 @@ let w,
   updateTerrain,
   updateSnow,
   updateTraffic,
+  updateTorch,
   snowLoading,
   updateTrim,
   plants,
@@ -130,6 +131,41 @@ function request() {
   queued = true;
   requestAnimationFrame(frame);
 }
+// Keep the scene demand-driven. Only the visible, nearby display
+// requests additional frames. Static and reduced-motion views rest.
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+let lit = new URLSearchParams(location.search).get("flame") !== "0",
+  flameTimer;
+const flameAnchor = new V(1798.71, 68.36, -278.5),
+  screenPoint = new V();
+function animateTorch(t) {
+  clearTimeout(flameTimer);
+  if (!updateTorch) return;
+  const d = camera.position.distanceTo(flameAnchor);
+  const p = screenPoint.copy(flameAnchor).project(camera);
+  const visible =
+    lit &&
+    state.roads &&
+    !pointMode &&
+    world.mode === 2 &&
+    d < 325 &&
+    Math.abs(p.x) < 1.12 &&
+    Math.abs(p.y) < 1.12 &&
+    Math.abs(p.z) < 1;
+  updateTorch(motion.matches ? 2.4 : t * 0.001, visible);
+  if (
+    visible &&
+    !motion.matches &&
+    !document.hidden &&
+    d < 185 &&
+    !flight &&
+    !held.size
+  ) {
+    flameTimer = setTimeout(request, d < 65 ? 34 : 90);
+  }
+}
+document.addEventListener("visibilitychange", request);
+motion.addEventListener("change", request);
 function resize() {
   w = innerWidth;
   h = innerHeight;
@@ -323,6 +359,7 @@ function detail() {
     b.textContent = label;
     b.onclick = fn;
     row.append(b);
+    return b;
   }
   if (a.apn)
     action(
@@ -361,6 +398,25 @@ function detail() {
       },
       route ? "on" : "",
     );
+  if (a.id === "entrance") {
+    const button = action(
+      "Flame",
+      () => {
+        lit = !lit;
+        const url = new URL(location.href);
+        if (lit) url.searchParams.delete("flame");
+        else url.searchParams.set("flame", "0");
+        history.replaceState(null, "", url);
+        button.setAttribute("aria-pressed", lit);
+        button.classList.toggle("on", lit);
+        request();
+      },
+      lit ? "on" : "",
+    );
+    button.id = "flame";
+    button.title = "Simulated flame on the north torch";
+    button.setAttribute("aria-pressed", lit);
+  }
   action("Evidence ↗", () => dialog("evidence"));
   if (a.apn && route) add("p", surveys[a.id].basis);
   const views = panels[a.id].views;
@@ -381,10 +437,16 @@ function detail() {
       ["Junction", a.aim, a.camera[0], a.camera[2], a.camera[1]],
       ["North", [1797.53, 281.78, 74.1], 38, 30, 10],
       ["South", [1774.2, 207.05, 74.76], 38, 110, 10],
+      ["Torch"],
     ]) {
       const b = document.createElement("button");
       b.textContent = label;
       b.onclick = () => {
+        if (label === "Torch") {
+          history.replaceState(null, "", "#entrance-torch");
+          controls.maxPolarAngle = 1.76;
+          return exteriorView("entrance-torch");
+        }
         history.replaceState(null, "", "#entrance");
         controls.maxPolarAngle = 1.43;
         const [e, n, z] = aim;
@@ -568,7 +630,8 @@ function homesView(snap) {
 // Targets in local east, north, up. Fit daylight presets to the exterior
 // photo bearings, with enough space in the frame to include both corners.
 const exteriorViews = {
-  // Faces of the four signal masts. Keep separate from the tower presets.
+  "entrance-torch": [1798.92, 278.7, 68.12, 13.8, 59, 8],
+  // Faces of the four signal masts, separate from the tower presets.
   "entrance-signals": [1836.3, 253.2, 70.2, 25, -17, -5.2],
   "entrance-east": [1837.7, 236.8, 69.8, 20, -96, -5],
   "entrance-southbound": [1816.9, 230.8, 70.4, 23, 160, -6],
@@ -1236,6 +1299,7 @@ function frame(t) {
       sun.target.position.copy(controls.target);
     }
   } else shadowState = "";
+  animateTorch(t);
   renderer.render(scene, camera);
   drawOverlay(r);
   $("#north").style.transform = "rotate(" + az + "rad)";
@@ -1372,7 +1436,9 @@ async function boot() {
   ])
     finishMaterial(mesh.material, "road");
   syncWeather(world, models);
-  windingMesh.add(entrance(world), signals(world));
+  const towers = entrance(world);
+  updateTorch = towers.userData.flame;
+  windingMesh.add(towers, signals(world));
   windingMesh.traverse((o) => {
     if (o.isMesh) o.receiveShadow = true;
   });

@@ -198,7 +198,8 @@
     "facts": [
       "The orthophoto shows a broad approach from the west, painted dividers and flared turns. The store drive and the highway junction are separate.",
       "River Road is also marked State Highway 89 on assessor page 96-23.",
-      "The tower frames follow LiDAR and the panels follow the October 2022 road panorama. An undated Apple view suggests another plaque arrangement on the north tower. Small emblems and pole positions are estimates."
+      "LiDAR fixes both tower frames. The north display follows the restored arrangement seen in Apple Look Around. The south panels and signals follow October 2022 Street View. Small emblems and pole positions are estimates.",
+      "The north bowl is about 2.1 m wide. Its lit appearance is simulated. Use Flame to switch it off. No second fixture or operating schedule was verified."
     ],
     "sources": [
       [
@@ -212,6 +213,14 @@
       [
         "Apple Maps",
         "https://maps.apple.com/?ll=39.204807,-120.199444&q=Olympic%20Valley%20Road%20at%20River%20Road"
+      ],
+      [
+        "Torch restoration · Palisades Tahoe",
+        "https://blog.palisadestahoe.com/general/whats-new-for-the-24-25-season/"
+      ],
+      [
+        "North tower · Apple Maps",
+        "https://maps.apple.com/?ll=39.20514,-120.19972"
       ],
       [
         "North tower · October 2022",
@@ -308,6 +317,14 @@
     ]
   },
   "activity": [
+    {
+      "title": "18   ·   Entrance torch",
+      "text": "Choose Torch under Valley entrance to see the restored north display. The bowl sits on an open metal tripod aligned to 55 LiDAR returns. Turn Flame off to inspect the unlit fixture."
+    },
+    {
+      "title": "17   ·   Tire tracks",
+      "text": "In winter, choose Tracks at 155 Painted Rock Court. Change traffic and the time of the last cars relative to the snowfall. Plowing and later snowfall affect each track. The traffic patterns are illustrative."
+    },
     {
       "title": "16   ·   SR 89 signals",
       "text": "Four signal and lamp supports follow the point survey. Open the entrance and choose Signals, Southbound or Island to inspect the October 2022 arrangement."

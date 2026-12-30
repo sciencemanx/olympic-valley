@@ -12,6 +12,7 @@ for (const check of [
   "lotSnow",
   "shellSnow",
   "signals",
+  "torch",
   "drivewayPaths",
   "traffic",
 ])
@@ -218,14 +219,14 @@ try {
       const views = await p.locator("#inspector .viewpoints button").all();
       assert.equal(
         views.length,
-        s.id === "entrance" ? 7 : ["painted", "winding"].includes(s.id) ? 4 : 3,
+        s.id === "entrance" ? 8 : ["painted", "winding"].includes(s.id) ? 4 : 3,
       );
       for (const v of views) {
         await v.click();
         const label = await v.innerText();
         if (
           s.id === "entrance" &&
-          ["Signals", "Southbound", "Island", "Exit"].includes(label)
+          ["Torch", "Signals", "Southbound", "Island", "Exit"].includes(label)
         ) {
           const key =
             label === "Island"
@@ -241,6 +242,21 @@ try {
             "#" + s.id + "-" + label.toLowerCase(),
           );
         await capture(s.id + "-" + label);
+        if (s.id === "entrance" && label === "Torch") {
+          assert.equal(
+            await p.locator("#flame").getAttribute("aria-pressed"),
+            "true",
+          );
+          await click("#flame");
+          assert.equal(new URL(p.url()).searchParams.get("flame"), "0");
+          await capture("entrance-unlit");
+          assert.notEqual(
+            sha("work/qa/entrance-unlit.jpg"),
+            sha("work/qa/entrance-Torch.jpg"),
+          );
+          await click("#flame");
+          assert(!new URL(p.url()).searchParams.has("flame"));
+        }
       }
       await click("#home");
       await settle();

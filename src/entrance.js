@@ -1,13 +1,19 @@
 import * as T from "three";
+import { torch } from "./torch.js";
 
 // Reviewed axes and crests from dossiers/streets/entrance.json. Transient
 // flags, traffic and changing displays are outside this study.
-// See reviews/entrance-photo.md for the dated panel layout and section fit.
+// The north face follows the restored display in dossiers/streets/torch.md.
+// Retain the older southern study and surveyed bow in reviews/entrance-photo.md.
 export function entrance(terrain) {
   const group = new T.Group();
   group.name = "Olympic Valley Road entrance";
+  const north = tower(terrain, true, 1797.53, 281.78, 64.1, 84.26, 29.82);
+  const fixture = torch();
+  north.add(fixture);
+  group.userData.flame = fixture.userData.flame;
   group.add(
-    tower(terrain, true, 1797.53, 281.78, 64.1, 84.26, 29.82),
+    north,
     tower(terrain, false, 1774.2, 207.05, 64.76, 84.95, -70.01 + 180),
   );
   return group;
@@ -64,7 +70,7 @@ function tower(terrain, north, e, n, base, crest, axis) {
     block(x, (top + low) / 2, z, 0.116, top - low + 0.07, 0.15, ivory);
     block(x, low + 0.031, z, 0.215, 0.112, 0.253, edge);
   }
-  const atlas = faces(root);
+  const atlas = faces(root, north ? 8 : 7);
   for (let i = 0; i < 4; i++) {
     const a = posts[i],
       b = posts[i + 1],
@@ -80,7 +86,7 @@ function tower(terrain, north, e, n, base, crest, axis) {
     for (let r = 0; r <= 8; r++) {
       const y = top - step * r;
       block(x, y, z, pitch, 0.093, 0.129, ivory, angle);
-      if (!(north ? [0, 1, 3, 4, 5] : [0, 1, 3]).includes(r)) continue;
+      if (north ? r >= 7 : ![0, 1, 3].includes(r)) continue;
       const id = 4 * r + i;
       const silhouette = north ? badges[id] : "square";
       const w = !north ? 1.12 : silhouette === "disc" ? 1.09 : 0.94;
@@ -133,45 +139,61 @@ function tower(terrain, north, e, n, base, crest, axis) {
       );
   }
 
-  // A translucent mesh-like lower screen, with a small motif over its rails.
-  // The fine inscription in the screen is unresolved.
-  const screenTop = top - 6 * step;
-  const glass = new T.Mesh(
-    new T.PlaneGeometry(6.47, screenTop - low),
-    new T.MeshStandardMaterial({
-      color: 0xc2c5c3,
-      transparent: true,
-      opacity: 0.52,
-      roughness: 0.58,
-      depthWrite: false,
-      side: T.DoubleSide,
-    }),
-  );
-  glass.position.set(0, (screenTop + low) / 2, 0.539);
-  glass.name = "Lower screen";
-  root.add(glass);
-  for (let j = 0; j <= 3; j++)
-    block(0, low + ((screenTop - low) * j) / 3, 0.49, 6.55, 0.056, 0.091, edge);
-  for (const x of [-3.23, 3.23])
-    block(x, (screenTop + low) / 2, 0.38, 0.086, screenTop - low, 0.34, ivory);
-  for (const [x, h] of [
-    [-0.61, 0],
-    [0, 0],
-    [0.61, 0],
-    [-0.305, -0.27],
-    [0.305, -0.27],
-  ])
-    part(
-      "crest",
-      x,
-      screenTop - 0.55 + h,
-      0.575,
-      0.207,
-      0.207,
-      0.207,
-      0x785539,
-    );
   if (!north) {
+    // A translucent mesh-like lower screen, with a small motif over its rails.
+    // The fine inscription in the screen is unresolved.
+    const screenTop = top - 6 * step;
+    const glass = new T.Mesh(
+      new T.PlaneGeometry(6.47, screenTop - low),
+      new T.MeshStandardMaterial({
+        color: 0xc2c5c3,
+        transparent: true,
+        opacity: 0.52,
+        roughness: 0.58,
+        depthWrite: false,
+        side: T.DoubleSide,
+      }),
+    );
+    glass.position.set(0, (screenTop + low) / 2, 0.539);
+    glass.name = "Lower screen";
+    root.add(glass);
+    for (let j = 0; j <= 3; j++)
+      block(
+        0,
+        low + ((screenTop - low) * j) / 3,
+        0.49,
+        6.55,
+        0.056,
+        0.091,
+        edge,
+      );
+    for (const x of [-3.23, 3.23])
+      block(
+        x,
+        (screenTop + low) / 2,
+        0.38,
+        0.086,
+        screenTop - low,
+        0.34,
+        ivory,
+      );
+    for (const [x, h] of [
+      [-0.61, 0],
+      [0, 0],
+      [0.61, 0],
+      [-0.305, -0.27],
+      [0.305, -0.27],
+    ])
+      part(
+        "crest",
+        x,
+        screenTop - 0.55 + h,
+        0.575,
+        0.207,
+        0.207,
+        0.207,
+        0x785539,
+      );
     const y = top - step * 5.5;
     block(0, y, 0.515, 6.61, step, 0.32, edge);
     atlas.paint(
@@ -186,27 +208,30 @@ function tower(terrain, north, e, n, base, crest, axis) {
       wordmark,
     );
   }
-  const foundation = terrace(north, low, floor, part, strut);
+  const foundation = terrace(north, low, floor, part);
   atlas.paint(
     [0, low - 0.33, foundation],
     0,
     10.12,
     0.69,
     0,
-    6,
+    north ? 7 : 6,
     4,
     "square",
     (g) => {
-      g.fillStyle = "#855643";
+      const inscription = north
+        ? "HOME OF THE 1960 WINTER OLYMPICS"
+        : "INTERNATIONAL MOUNTAIN RESORT";
+      g.fillStyle = north ? "#112440" : "#855643";
       g.fillRect(-384, -96, 768, 192);
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.font = "bold 44px Georgia, serif";
       g.scale(1, 2.47);
-      g.fillStyle = "#39281f";
-      g.fillText("INTERNATIONAL MOUNTAIN RESORT", 2, 4, 697);
+      g.fillStyle = north ? "#061223" : "#39281f";
+      g.fillText(inscription, 2, 4, 697);
       g.fillStyle = "#e6dfd0";
-      g.fillText("INTERNATIONAL MOUNTAIN RESORT", 0, 1, 697);
+      g.fillText(inscription, 0, 1, 697);
     },
   );
   atlas.finish();
@@ -223,7 +248,6 @@ function tower(terrain, north, e, n, base, crest, axis) {
     }).translate(0, 0, -0.5),
     disc: new T.CylinderGeometry(0.5, 0.5, 1, 32),
     stone: new T.DodecahedronGeometry(0.59, 0),
-    bowl: new T.CylinderGeometry(1, 0.26, 0.18, 24),
   };
   const material = new T.MeshStandardMaterial({ roughness: 0.75 });
   for (const [key, items] of batches) {
@@ -241,7 +265,7 @@ function tower(terrain, north, e, n, base, crest, axis) {
 
 // Stepped fieldstone planter, shelving towards the highway. The low return
 // cloud resolves the front rim to about half a metre, not individual stones.
-function terrace(north, low, floor, part, strut) {
+function terrace(north, low, floor, part) {
   const block = (...p) => part("frame", ...p);
   let seed = north ? 83 : 113;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -278,7 +302,7 @@ function terrace(north, low, floor, part, strut) {
     ...[-6, -3, 0, 3, 6].map((x) => floor(x, -1) - 0.15),
   );
   block(0, (toe + cap) / 2, 0.035, 11.36, cap - toe, 3.05, 0x655542);
-  block(0, low - 0.33, 0.155, 10.26, 0.7, 2.87, 0x805240);
+  block(0, low - 0.33, 0.155, 10.26, 0.7, 2.87, north ? 0x112440 : 0x805240);
   course(-5.72, 5.72, cap, () => face, 0);
   course(-5.72, 5.72, cap, () => -1.5, toe);
   const width = 7.76;
@@ -310,23 +334,6 @@ function terrace(north, low, floor, part, strut) {
       [0x777343, 0x9a9555, 0x62613b, 0x5c672f][i % 4],
       rnd() * 3,
     );
-  }
-  if (north) {
-    // North tripod and shallow bowl. The dated view shows no flame.
-    const dark = 0x37312b;
-    for (let i = 0; i < 3; i++) {
-      const a = (i * 2 * Math.PI) / 3,
-        x = Math.cos(a),
-        z = Math.sin(a);
-      strut(
-        [x * 0.73, 0.38, 3.31 + z * 0.73],
-        [x * 0.24, 3.41, 3.31 + z * 0.24],
-        0.061,
-        dark,
-      );
-    }
-    part("bowl", 0, 3.45, 3.31, 0.936, 1, 0.936, dark);
-    block(0, 3.65, 3.31, 0.15, 0.41, 0.15, dark);
   }
   // Pole silhouettes are visible at the sides. Omit transient fabric.
   for (const side of [-1, 1]) {
@@ -361,10 +368,10 @@ const outline = {
 };
 // One atlas per tower. Silhouettes are cut into the geometry, keeping the
 // gaps around discs and shields open from the rear as well as the front.
-function faces(root) {
+function faces(root, rows) {
   const canvas = document.createElement("canvas");
   canvas.width = 768;
-  canvas.height = 1344;
+  canvas.height = rows * 192;
   const g = canvas.getContext("2d"),
     vertices = [],
     uv = [],
@@ -379,7 +386,7 @@ function faces(root) {
       );
       uv.push(
         (col + span / 2 + i * (span - 0.04)) / 4,
-        1 - (row + 0.5 - j * 0.96) / 7,
+        1 - (row + 0.5 - j * 0.96) / rows,
       );
     }
     for (let i = 2; i < outline[shape].length; i++)
@@ -448,8 +455,8 @@ function wordmark(g) {
   g.strokeText("TAHOE", 96, 5, 245);
 }
 
-// Observed field colors and broad motifs, not reproductions of heraldry.
-// Row three is open in the October 2022 panorama.
+// Broad colours and forms only. The bottom row follows the new Apple
+// close-up. Upper placement and heraldic details are estimates.
 const badges = [
   "disc",
   "shield",
@@ -459,10 +466,10 @@ const badges = [
   "square",
   "shield",
   "shield",
-  null,
-  null,
-  null,
-  null,
+  "shield",
+  "disc",
+  "shield",
+  "disc",
   "shield",
   "square",
   "square",
@@ -475,6 +482,10 @@ const badges = [
   "shield",
   "disc",
   "shield",
+  "shield",
+  "shield",
+  "disc",
+  "disc",
 ];
 
 function emblem(g, id) {
@@ -536,14 +547,40 @@ function emblem(g, id) {
       line(g, red, 19, [-34, -22], [34, -22]);
       line(g, green, 19, [-34, 22], [34, 22]);
       break;
-    case 6:
     case 7:
-    case 21:
-      g.fillStyle = id === 7 ? cream : red;
-      g.fillRect(-96, -96, 192, 192);
-      eagle(id === 7 ? ink : cream);
-      break;
+    case 8:
+    case 9:
+    case 10:
+    case 11:
     case 12:
+    case 22: {
+      const palette = {
+        7: [ochre, cream, red],
+        8: [red, cream, red],
+        9: [blue, cream, red],
+        10: [green, cream, red],
+        11: [cream, blue, cream],
+        12: [red, cream, blue],
+        22: [blue, ochre, blue],
+      };
+      const colors = palette[id];
+      for (let i = 0; i < 3; i++) {
+        g.fillStyle = colors[i];
+        if (id === 9 || id === 10) g.fillRect(-96 + i * 64, -96, 64, 192);
+        else g.fillRect(-96, -96 + i * 64, 192, 64);
+      }
+      if (id === 11) line(g, blue, 28, [-29, -93], [-29, 93]);
+      if (id === 22) line(g, ochre, 26, [-24, -96], [-24, 96]);
+      break;
+    }
+    case 6:
+    case 24:
+    case 21:
+      g.fillStyle = id === 24 ? cream : red;
+      g.fillRect(-96, -96, 192, 192);
+      eagle(id === 24 ? ink : cream);
+      break;
+    case 25:
       g.fillStyle = red;
       g.fillRect(-96, -96, 192, 192);
       g.fillStyle = cream;
@@ -565,11 +602,36 @@ function emblem(g, id) {
       disc(g, -21, 0, 21, red);
       disc(g, 21, 0, 21, blue);
       break;
-    case 22:
+    case 26:
       disc(g, 0, 0, 91, red);
       disc(g, -9, 0, 52, cream);
       disc(g, 5, -4, 45, red);
-      disc(g, 50, 0, 8, cream);
+      g.fillStyle = cream;
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const theta = (i * Math.PI) / 5,
+          r = i % 2 === 0 ? 16 : 7;
+        g.lineTo(42 + r * Math.cos(theta), r * Math.sin(theta));
+      }
+      g.fill();
+      break;
+    case 27:
+      disc(g, 0, 0, 88, cream);
+      disc(g, 0, 0, 80, ochre);
+      disc(g, 0, 0, 66, red);
+      disc(g, 0, -3, 48, blue);
+      g.strokeStyle = ochre;
+      g.lineWidth = 13;
+      g.beginPath();
+      g.arc(0, -6, 36, -1.2, 2.5);
+      g.stroke();
+      line(g, ochre, 10, [28, 33], [-17, -11]);
+      line(g, ochre, 15, [-29, 0], [-7, -22]);
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 4; j++)
+          line(g, red, 6, [side * 55, -39 + j * 21], [side * 73, -28 + j * 21]);
+      }
+      disc(g, 0, -72, 10, red);
       break;
     default: {
       const palette = {

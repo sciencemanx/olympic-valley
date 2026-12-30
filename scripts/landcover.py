@@ -14,7 +14,7 @@ from scipy import ndimage as ndi
 def moisture(bands):
     # NAIP green / NIR contrast. Reject isolated pixels, bright roofs and
     # vegetation. Estimated open water is separate from the county tracings.
-    r, g, b, n = bands.astype("f4")
+    _r, g, b, n = bands.astype("f4")
     contrast = (g - n) / (g + n + 1)
     possible = (contrast > 0.105) & (n < 91) & (g < 157) & (b > g * 0.69)
     seeds = possible & (contrast > 0.18)

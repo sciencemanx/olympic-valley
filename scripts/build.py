@@ -11,6 +11,7 @@ import estimates
 import landcover
 import mapdata
 import publish
+import roof_samples
 import terrain
 from geo import OUT, write
 from streets import STREETS, publish_street
@@ -54,6 +55,7 @@ if __name__ == "__main__":
         "terrain": terrain.publish,
         "map": mapdata.publish,
         "cloud": cloud.prepare,
+        "samples": roof_samples.prepare,
         "estimates": estimates.publish,
         "cover": landcover.publish,
         "sites": publish.all_sites,

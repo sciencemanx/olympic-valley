@@ -16,6 +16,35 @@ assert.deepEqual(est, read("surveys/measurements.json"));
 assert.deepEqual(read("dist/network.json"), read("surveys/network.json"));
 assert.equal(bytes("trees"), est.peaks * 20);
 assert.equal(bytes("tops"), bytes("roof-colors") * 4);
+assert.equal(bytes("sides"), bytes("wall-colors") * 4);
+assert.equal(bytes("sides") * 4, bytes("facade") * 3);
+assert.equal(bytes("sides") * 2, bytes("wall-uv") * 3);
+assert.equal(bytes("tops") * 2, bytes("top-uv") * 3);
+const reports = read("dist/buildings.json"),
+  ranges = read("dist/ranges.json");
+assert.equal(reports.length, est.buildings);
+assert.equal(est.footprints, est.buildings + est.excluded.length);
+assert.equal(Object.keys(ranges).length, reports.length);
+const totals = [0, 0],
+  methods = {};
+for (const b of reports) {
+  assert(b.eave <= b.peak && b.coverage >= 0 && b.coverage <= 1);
+  if (["hip", "gable", "shed"].includes(b.method)) {
+    assert(b.inliers >= 0.48 * b.samples && b.medianError <= 0.61);
+  }
+  methods[b.method] = (methods[b.method] || 0) + 1;
+  ranges[b.id].forEach(([start, count], i) => {
+    assert.equal(start, totals[i]);
+    assert(count > 0 && count % 3 === 0);
+    totals[i] += count;
+  });
+}
+assert.deepEqual(methods, est.methods);
+assert.deepEqual(
+  totals.map((n) => n * 12),
+  [bytes("tops"), bytes("sides")],
+);
+console.log("Checked all context models", methods);
 assert.equal(
   map.parcelCount,
   new Set(read("dist/parcels.json").map((p) => p.id)).size,
@@ -165,7 +194,7 @@ try {
     await click("#close");
     if (evidence[s.id].dossier) {
       const views = await p.locator(".viewpoints button").all();
-      assert.equal(views.length, 3);
+      assert.equal(views.length, s.id === "winding" ? 4 : 3);
       for (const v of views) {
         await v.click();
         await capture(s.id + "-" + (await v.innerText()));
@@ -211,10 +240,21 @@ try {
       await capture(s.id + "-end");
     }
   }
+  assert.equal(
+    await p.locator("#landscape").getAttribute("aria-pressed"),
+    "true",
+  );
   await click("#relief");
   await click("[data-layer=water]");
   await capture("relief");
   await click("#photo");
+  await capture("aerial");
+  assert.equal(await p.locator("#photo").getAttribute("aria-pressed"), "true");
+  await click("#landscape");
+  assert.equal(
+    await p.locator("#landscape").getAttribute("aria-pressed"),
+    "true",
+  );
   await click("#feed");
   await click("#close");
   await click("#flat");
@@ -227,6 +267,14 @@ try {
     assert.equal(await b.getAttribute("aria-pressed"), "false");
     await b.click();
   }
+  await go("homes");
+  assert(p.url().endsWith("#homes"));
+  await capture("homes");
+  await p.mouse.click(815, 390);
+  await settle();
+  assert((await p.locator("#inspector").innerText()).includes("illustrative"));
+  await click('#inspector button:has-text("Frame building")');
+  await capture("frame-building");
   await go("painted");
   await waitLod("painted", 0);
   await click("#flat");

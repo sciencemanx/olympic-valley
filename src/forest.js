@@ -814,10 +814,12 @@ export function updateForest(trees, target, r, eye, camera) {
   const view = eye ?? new T.Vector3(target.x, target.y + r * 0.83, target.z);
   // Keep potential shadow casters around the camera, but upload snow
   // only for the visible sector. Pad by the motion allowed between updates.
+  const shadows = r >= 190 ? 0 : r > 48 ? 2 : 1;
   const turned =
     camera &&
     (!state.facing ||
       state.facing.angleTo(camera.quaternion) > 0.062 ||
+      state.shadows !== shadows ||
       state.aspect !== camera.aspect ||
       state.offset !== camera.projectionMatrix.elements[8]);
   const refresh =
@@ -869,17 +871,23 @@ export function updateForest(trees, target, r, eye, camera) {
           const batch = variants[level][state.variants[i]];
           // Extra four metres cover the maximum travel before the next refresh.
           let nearby = d2 < 119 ** 2;
-          if (nearby && frustum) {
+          // Do not submit whole offscreen crowns if they cannot cast
+          // into the current shadow map. The far pass uses the same eye.
+          const casts = batch.level < shadows;
+          if (frustum && (nearby || !casts)) {
             bound.center.set(east, centers.getY(i), south);
-            bound.radius = Math.hypot(h * 0.61, 2.15 * sizes.getY(i)) + 4.5;
-            nearby = frustum.intersectsSphere(bound);
+            bound.radius =
+              Math.sqrt((h * 0.61) ** 2 + (2.15 * sizes.getY(i)) ** 2) + 4.5;
+            if (!frustum.intersectsSphere(bound)) {
+              if (!casts) continue;
+              nearby = false;
+            }
           }
           (nearby ? batch.close : batch.ids).push(i);
         }
       }
     for (const batch of batches) upload(trees, batch);
   }
-  const shadows = r >= 190 ? 0 : r > 48 ? 2 : 1;
   if (!refresh && state.shadows === shadows) return;
   state.shadows = shadows;
   for (const { mesh, level } of batches)

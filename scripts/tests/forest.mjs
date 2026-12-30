@@ -109,10 +109,36 @@ camera.rotation.y = Math.PI;
 const back = shown();
 assert([...front].some((id) => !back.has(id)));
 assert([...back].some((id) => !front.has(id)));
-assert.equal(
-  active().reduce((n, m) => n + m.count, 0),
-  meshSites.size,
-);
+// Some offscreen trees do not cast at this camera radius. The retained
+// set must still include every visible tree as well as every caster.
+assert(active().reduce((n, m) => n + m.count, 0) < meshSites.size);
+const checkCoverage = () => {
+  const submitted = new Set();
+  for (const b of batches)
+    for (const id of [...b.close, ...b.ids]) submitted.add(id);
+  const frustum = new T.Frustum().setFromProjectionMatrix(
+    camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse),
+  );
+  for (let i = 0; i < sites.length / 5; i++) {
+    const center = new T.Vector3().fromBufferAttribute(
+      trees.userData.centers,
+      i,
+    );
+    const h = sites[i * 5 + 3];
+    const d = center.distanceTo(eye);
+    if (d >= crownRange(h)) continue;
+    const casts =
+      trees.userData.shadows > 0 &&
+      d < (trees.userData.shadows === 1 ? 53 + 0.86 * h : 126 + 1.56 * h);
+    if (casts || frustum.intersectsSphere(new T.Sphere(center, h * 0.6)))
+      assert(submitted.has(i));
+  }
+};
+checkCoverage();
+for (const radius of [80, 205, 24]) {
+  updateForest(trees, origin, radius, eye, camera);
+  checkCoverage();
+}
 const state = {
   snow: 0.64,
   canopy: "auto",

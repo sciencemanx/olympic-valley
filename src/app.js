@@ -1,3 +1,4 @@
+import { updateForest } from "./forest.js";
 import { entrance } from "./entrance.js";
 import { winding } from "./winding.js";
 import { lots } from "./lots.js";
@@ -46,7 +47,7 @@ const viewScale = () =>
       )
     : Math.min(1.45, Math.max(1, (1.22 * h) / (w - 330)));
 const inspectView = (r) =>
-  r < (active?.id === "entrance" ? 300 : 125) &&
+  r < (active?.id === "entrance" ? 300 : 200) &&
   !pointMode &&
   !route &&
   controls.getPolarAngle() > 0.58;
@@ -204,6 +205,58 @@ function detail() {
       "apn",
     );
     add("p", "Approximate GIS boundary. Overlapping records may share a site.");
+    const estimates =
+      models?.reports.filter(({ xy: [x, y] }) => belongs(selection, x, y)) ||
+      [];
+    if (estimates.length) {
+      const r = estimates.reduce((best, cur) =>
+        cur.area > best.area ? cur : best,
+      );
+      const methods = {
+        gable: "Gable roof",
+        hip: "Hip roof",
+        level: "Level roof",
+        shed: "Single pitch",
+        median: "Level mass from median height",
+        outline: "Footprint only",
+      };
+      add(
+        "div",
+        estimates.length === 1
+          ? "Building estimate"
+          : "Largest of " + estimates.length + " estimates",
+        "meta",
+      );
+      add(
+        "p",
+        methods[r.method] + " · " + Math.round(r.area) + " m² footprint",
+      );
+      add(
+        "p",
+        r.method === "outline"
+          ? "Sparse or conflicting returns. Height is illustrative."
+          : r.support.toLocaleString() +
+              " occupied half-metre cells · " +
+              Math.round(r.coverage * 100) +
+              "% interior coverage. Median vertical difference " +
+              r.medianError.toFixed(2) +
+              " m.",
+      );
+      add(
+        "p",
+        "Windows, siding and trim are illustrative. Association uses the footprint center.",
+      );
+      add("button", "Frame building", "link").onclick = () => {
+        const [x, y] = r.xy;
+        aimHeight = 3;
+        pose(
+          new V(x, world.grade(x, y) + aimHeight, -y),
+          Math.max(40, 3.2 * Math.sqrt(r.area)) * viewScale(),
+          -0.54,
+          1.12,
+        );
+      };
+    }
     add("button", "Clear selection", "link").onclick = () => {
       selection = null;
       detail();
@@ -393,6 +446,7 @@ function detail() {
       for (const [label, metres, heading] of [
         ["Mouth", 4, 15],
         ["Estates", 674, 27],
+        ["Homes", 880, 22],
         ["Court", 1102, 69],
       ]) {
         const b = document.createElement("button");
@@ -407,7 +461,9 @@ function detail() {
           const x = e + Math.sin(bearing) * 12,
             y = n + Math.cos(bearing) * 12;
           station = null;
-          if (label === "Court") {
+          if (label === "Homes") {
+            pose(new V(1500, 71, -820), 158, -22 * rad, 55 * rad);
+          } else if (label === "Court") {
             pose(new V(1616, 79, -1033), 48, -47 * rad, 58 * rad);
           } else
             pose(new V(x, world.grade(x, y) + 1, -y), 30, -bearing, rad * 73);
@@ -541,7 +597,7 @@ function dialog(which) {
     );
     add(
       "p",
-      "The two address stops have modeled exteriors. Other roofs and trees are LiDAR estimates. Open either address and choose View LiDAR for direct returns. The upper neighborhood has documented gated access.",
+      "The two address stops have modeled exteriors. Other buildings use fitted roof planes or simpler massing. Windows and finishes are illustrative. Select a parcel to see the evidence for its largest footprint. Open either address and choose View LiDAR for direct returns. The upper neighborhood has documented gated access.",
     );
   } else {
     const item = panels[active.id];
@@ -721,6 +777,16 @@ function inside(r, x, y) {
   }
   return hit;
 }
+function belongs(p, x, y) {
+  return (
+    x >= p.x1 &&
+    x <= p.x2 &&
+    y >= p.y1 &&
+    y <= p.y2 &&
+    inside(p.rings[0], x, y) &&
+    !p.rings.slice(1).some((r) => inside(r, x, y))
+  );
+}
 function pick(e) {
   if (!ready || !state.parcels || distance() > 1800) return;
   pointer.set((e.clientX / w) * 2 - 1, 1 - (e.clientY / h) * 2);
@@ -732,16 +798,7 @@ function pick(e) {
     const x = o.x + t * d.x,
       y = -o.z - t * d.z,
       dz = o.y + t * d.y - world.grade(x, y);
-    if (Math.abs(dz) < 0.05)
-      return parcelData.find(
-        (p) =>
-          x >= p.x1 &&
-          x <= p.x2 &&
-          y >= p.y1 &&
-          y <= p.y2 &&
-          inside(p.rings[0], x, y) &&
-          !p.rings.slice(1).some((r) => inside(r, x, y)),
-      );
+    if (Math.abs(dz) < 0.05) return parcelData.find((p) => belongs(p, x, y));
     t += dz / Math.max(0.5, -d.y);
   }
 }
@@ -916,7 +973,7 @@ function frame(t) {
   const az = controls.getAzimuthalAngle(),
     r = distance();
   scene.fog.density =
-    0.000056 + 0.000165 * (1 - T.MathUtils.smoothstep(r, 180, 2300));
+    0.000038 + 0.000165 * (1 - T.MathUtils.smoothstep(r, 180, 2300));
   if (held.size) {
     const dx = held.has("d") - held.has("a"),
       dy = held.has("s") - held.has("w");
@@ -946,15 +1003,7 @@ function frame(t) {
   if (models) {
     models.buildings.visible = state.buildings && !pointMode;
     models.trees.visible = state.trees && !pointMode && r < 5400;
-    if (models.trees.visible)
-      for (const tree of models.trees.children) {
-        const d = tree.boundingSphere.center.distanceTo(controls.target);
-        tree.visible =
-          d <
-          Math.min(2200, Math.max(510, r * 1.3)) + tree.boundingSphere.radius;
-        tree.geometry =
-          r < 540 && d < 310 ? tree.userData.detail : tree.userData.canopy;
-      }
+    if (models.trees.visible) updateForest(models.trees, controls.target, r);
   }
   if (windingMesh) windingMesh.visible = state.roads;
   if (roadMesh) roadMesh.visible = state.roads && world.mode !== 0;

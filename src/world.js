@@ -1,3 +1,5 @@
+import { facadeMaterials } from "./facades.js";
+import { forest } from "./forest.js";
 import { terrainMaterial } from "./ground.js";
 import * as T from "three";
 export const json = (url) =>
@@ -140,112 +142,48 @@ export class Terrain {
     return q / 50 - 100;
   }
 }
-function mesh(vertices, color) {
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.BufferAttribute(vertices, 3));
-  geo.computeVertexNormals();
-  return new T.Mesh(
-    geo,
-    new T.MeshLambertMaterial({ color, side: T.DoubleSide }),
-  );
+function shell(positions, uv, colors, material, facade) {
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(positions, 3));
+  g.setAttribute("uv", new T.BufferAttribute(uv, 2));
+  g.setAttribute("color", new T.Uint8BufferAttribute(colors, 3, true));
+  if (facade) g.setAttribute("facade", new T.BufferAttribute(facade, 4));
+  g.computeVertexNormals();
+  const obj = new T.Mesh(g, material);
+  obj.castShadow = obj.receiveShadow = true;
+  return obj;
 }
+
 export async function estimates(scene) {
-  const [roofs, walls, peaks] = await Promise.all(
-    ["tops", "sides", "trees"].map((k) => binary(k)),
-  );
+  const [
+    roofs,
+    walls,
+    peaks,
+    topUV,
+    sideUV,
+    topTone,
+    wallTone,
+    facade,
+    reports,
+  ] = await Promise.all([
+    binary("tops"),
+    binary("sides"),
+    binary("trees"),
+    binary("top-uv"),
+    binary("wall-uv"),
+    binary("roof-colors", Uint8Array),
+    binary("wall-colors", Uint8Array),
+    binary("facade"),
+    json("buildings.json"),
+  ]);
+  const { roof, wall } = facadeMaterials();
   const buildings = new T.Group();
-  const tops = mesh(roofs, 0xffffff),
-    sides = mesh(walls, 0xc6bca8);
-  const colors = await binary("roof-colors", Uint8Array);
-  tops.geometry.setAttribute(
-    "color",
-    new T.Uint8BufferAttribute(colors, 3, true),
-  );
-  tops.material.vertexColors = true;
+  const tops = shell(roofs, topUV, topTone, roof);
+  const sides = shell(walls, sideUV, wallTone, wall, facade);
   buildings.add(tops, sides);
-  const trees = new T.Group();
-  let seed = 192;
-  function rng() {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  }
-  const m = new T.Matrix4(),
-    c = new T.Color(),
-    a = new T.Object3D();
-  // Stagger branch layers around a tapered stem. Vertices remain in unit crown coordinates.
-  function conifer(tiers, spokes) {
-    const xyz = [],
-      rgb = [];
-    function tri(a, b, d, color) {
-      xyz.push(...a, ...b, ...d);
-      for (let j = 0; j < 3; j++) rgb.push(...color);
-    }
-    for (let i = 0; i < 6; i++) {
-      const base = (n) => [
-        0.075 * Math.cos((n * Math.PI) / 3),
-        -0.095,
-        0.075 * Math.sin((n * Math.PI) / 3),
-      ];
-      tri(base(i), [0, 0.96, 0], base(i + 1), [0.95, 0.59, 0.35]);
-    }
-    for (let j = 0; j < tiers; j++) {
-      const u = j / tiers,
-        top = [0, Math.min(1, 0.4 + 0.76 * u), 0];
-      const ring = [];
-      for (let k = 0; k < spokes; k++) {
-        const angle = (2 * Math.PI * k) / spokes + j * 2.4;
-        const radius =
-          (1 - u * 0.81) * (0.88 + rng() * 0.24) * (k % 2 ? 0.64 : 1);
-        const y = 0.16 + u * 0.76 + (rng() - 0.5) * 0.058 + (k % 2 ? 0.058 : 0);
-        ring.push([Math.cos(angle) * radius, y, Math.sin(angle) * radius]);
-      }
-      for (let k = 0; k < spokes; k++) {
-        const l = 0.6 + rng() * 0.45 + u * 0.25;
-        tri(ring[k], top, ring[(k + 1) % spokes], [l, l, l]);
-      }
-    }
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
-    geometry.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
-    geometry.computeVertexNormals();
-    return geometry;
-  }
-  const canopy = conifer(5, 12),
-    detail = conifer(10, 26);
-  const mat = new T.MeshLambertMaterial({
-    side: T.DoubleSide,
-    vertexColors: true,
-  });
-  const cells = new Map();
-  for (let j = 0; j < peaks.length; j += 5) {
-    const k = Math.floor(peaks[j] / 250) + "/" + Math.floor(peaks[j + 2] / 250);
-    if (!cells.has(k)) cells.set(k, []);
-    cells.get(k).push(j);
-  }
-  for (const ids of cells.values()) {
-    const tree = new T.InstancedMesh(canopy, mat, ids.length);
-    ids.forEach((j, i) => {
-      a.position.fromArray(peaks, j);
-      a.rotation.y = rng() * 6.28;
-      a.scale.set(peaks[j + 4], peaks[j + 3], peaks[j + 4]);
-      a.updateMatrix();
-      tree.setMatrixAt(i, m.copy(a.matrix));
-      tree.setColorAt(
-        i,
-        c.setHSL(
-          0.23 + 0.115 * rng(),
-          0.135 + 0.15 * rng(),
-          0.22 + 0.13 * rng(),
-          T.SRGBColorSpace,
-        ),
-      );
-    });
-    tree.computeBoundingSphere();
-    tree.userData = { detail, canopy };
-    trees.add(tree);
-  }
+  const trees = forest(peaks);
   scene.add(buildings, trees);
-  return { buildings, trees };
+  return { buildings, trees, reports };
 }
 export async function scan(key) {
   const data = await binary(key, Int16Array);

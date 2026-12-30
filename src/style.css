@@ -703,6 +703,7 @@ dialog a {
   gap: 3px;
   padding: 3px;
 }
+#canopy .storms,
 #tracks .storms {
   grid-template-columns: repeat(4, 1fr);
 }

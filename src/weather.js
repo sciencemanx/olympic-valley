@@ -25,8 +25,19 @@ const knob = (name, max, initial = 0) => {
 };
 climate.residual = knob("residual", 60, 4);
 climate.refill = knob("refill", 40);
-const presets = { traffic: "regular", timing: "during" };
+// Snow on the ground can outlast snow in the canopy. These controls
+// affect only the trees, leaving the road, banks and roofs unchanged.
+export function canopyLoad(state) {
+  const { total, after } = loading(state);
+  if (!total || state.canopy === "shed") return 0;
+  if (state.canopy === "light") return total * 0.43;
+  if (state.canopy === "heavy") return Math.min(1, total * 1.37);
+  const retention = { fresh: 1, plowed: 0.75, drift: 0.59, thaw: 0.16 };
+  return Math.min(1, state.snow * retention[state.storm] + after * 1.65);
+}
+const presets = { canopy: "auto", traffic: "regular", timing: "during" };
 for (const [name, choices] of Object.entries({
+  canopy: ["auto", "shed", "light", "heavy"],
   traffic: trafficOptions,
   timing: ageOptions,
 })) {
@@ -66,7 +77,11 @@ export function syncWeather(world, models) {
   roadCover.value =
     climate.storm === "fresh" || climate.storm === "drift" ? 1 : 0;
   if (models)
-    forestClimate(models.trees, world.mode === 2 ? season : "summer", amount);
+    forestClimate(
+      models.trees,
+      world.mode === 2 ? season : "summer",
+      amount ? canopyLoad(climate) : 0,
+    );
   for (const material of new Set(
     Object.values(world.tiles).map((t) => t.mesh.material),
   ))
@@ -86,6 +101,7 @@ export function weatherControls(apply) {
     const percent = Math.round(climate.snow * 100);
     slider.value = percent;
     panel.querySelector("#tracks").hidden = !percent;
+    panel.querySelector("#canopy").hidden = !percent;
     panel.querySelector("#trackAge").hidden = climate.traffic === "none";
     for (const name of Object.keys(presets))
       for (const b of panel.querySelectorAll("[data-" + name + "]"))

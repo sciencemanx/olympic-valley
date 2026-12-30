@@ -65,11 +65,13 @@ const viewScale = () =>
       )
     : Math.min(1.45, Math.max(1, (1.22 * h) / (w - 330)));
 const inspectView = (r) =>
-  r < (active?.id === "entrance" ? 300 : 200) &&
-  !pointMode &&
-  !route &&
-  (controls.getPolarAngle() > 0.58 ||
-    (location.hash === "#painted-tracks" && controls.getPolarAngle() > 0.12));
+  (location.hash === "#painted-canopy" && !pointMode && !route && r < 310) ||
+  (r < (active?.id === "entrance" ? 300 : 200) &&
+    !pointMode &&
+    !route &&
+    (controls.getPolarAngle() > 0.58 ||
+      (location.hash === "#painted-tracks" &&
+        controls.getPolarAngle() > 0.12)));
 const parcelsOn = (r) => state.parcels && (!inspectView(r) || forcedParcels);
 scene.add(sun, new T.HemisphereLight(0xe6f2ff, 0xdac8b2, 1.55));
 scene.fog = new T.FogExp2(0xd4e4ef, 0.000062);
@@ -479,7 +481,7 @@ function detail() {
       "Front",
       a.id === "painted" ? "Deck" : "Highway",
       "Roof",
-      ...(a.id === "painted" ? ["Tracks"] : []),
+      ...(a.id === "painted" ? ["Tracks", "Trees"] : []),
     ]) {
       const button = document.createElement("button");
       button.textContent = label;
@@ -636,6 +638,9 @@ const exteriorViews = {
   "entrance-east": [1837.7, 236.8, 69.8, 20, -96, -5],
   "entrance-southbound": [1816.9, 230.8, 70.4, 23, 160, -6],
   "entrance-west": [1816.7, 250.1, 69.75, 17, 21, -6.2],
+  "painted-trees": [1590.5, 1023.5, 93.13, 17, 57, 12],
+  "painted-upward": [1590.5, 1023.5, 93.13, 14, 57, -25],
+  "painted-canopy": [1598, 1034, 87, 229, -30, 89],
   "painted-tracks": [1604, 1033, 77, 55, -30, 60],
   "painted-front": [1620.2, 1054.3, 79.6, 26, -45.7, 8.2],
   "painted-deck": [1621.6, 1052.45, 78.65, 27.8, 133, 8.2],
@@ -646,6 +651,14 @@ const exteriorViews = {
 };
 function exteriorView(id, snap = false) {
   const [e, n, z, dist, angle, tilt] = exteriorViews[id];
+  if (id.startsWith("painted-"))
+    controls.maxPolarAngle = [
+      "painted-trees",
+      "painted-upward",
+      "painted-canopy",
+    ].includes(id)
+      ? 2.39
+      : 1.43;
   aimHeight = z - world.grade(e, n);
   // On a narrow screen the camera backs up beyond the nearby fir.
   // Look farther east to keep the opening between the trunks.
@@ -1219,7 +1232,7 @@ function frame(t) {
       models.driveways.visible = state.roads && !pointMode && world.mode !== 0;
     models.trees.visible = state.trees && !pointMode;
     if (models.trees.visible)
-      updateForest(models.trees, controls.target, r, camera.position);
+      updateForest(models.trees, controls.target, r, camera.position, camera);
   }
   if (windingMesh) windingMesh.visible = state.roads;
   if (roadMesh) roadMesh.visible = state.roads && world.mode !== 0;

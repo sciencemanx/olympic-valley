@@ -6,6 +6,7 @@ import { build as store } from "./lots/096-230-036-000.mjs";
 import { chromium } from "playwright";
 for (const check of [
   "forest",
+  "boughSnow",
   "understory",
   "terrain",
   "snow",
@@ -219,7 +220,13 @@ try {
       const views = await p.locator("#inspector .viewpoints button").all();
       assert.equal(
         views.length,
-        s.id === "entrance" ? 8 : ["painted", "winding"].includes(s.id) ? 4 : 3,
+        s.id === "entrance"
+          ? 8
+          : s.id === "painted"
+            ? 5
+            : s.id === "winding"
+              ? 4
+              : 3,
       );
       for (const v of views) {
         await v.click();
@@ -356,6 +363,16 @@ try {
   await p.waitForSelector("body[data-snow=ready]");
   await capture("winter");
   await click("#weather");
+  for (const key of ["shed", "light", "heavy", "auto"]) {
+    const selector = "[data-canopy=" + key + "]";
+    await click(selector);
+    assert.equal(
+      await p.locator(selector).getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.equal(new URL(p.url()).searchParams.get("canopy") ?? "auto", key);
+    assert.equal(await p.locator("#snow").inputValue(), "100");
+  }
   for (const key of ["fresh", "drift", "thaw", "plowed"]) {
     const selector = "[data-storm=" + key + "]";
     await click(selector);
@@ -387,6 +404,7 @@ try {
   }
   await p.locator("#snow").press("Home");
   assert(!(await p.locator("#tracks").isVisible()));
+  assert(!(await p.locator("#canopy").isVisible()));
   assert(!(await p.locator("#pass").isVisible()));
   assert(!new URL(p.url()).searchParams.has("refill"));
   await click("[data-season=summer]");

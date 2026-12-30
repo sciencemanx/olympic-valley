@@ -110,6 +110,15 @@
       </div>
       <label for="snow">Snow amount <strong>0%</strong></label>
       <input type="range" min="0" max="100" step="1" id="snow" value="0" />
+      <div id="canopy" hidden>
+        <h2 class="storm-title">Snow on branches</h2>
+        <div class="storms" role="group" aria-label="Snow on branches">
+          <button data-canopy="auto">Auto</button>
+          <button data-canopy="shed">Shed</button>
+          <button data-canopy="light">Light</button>
+          <button data-canopy="heavy">Heavy</button>
+        </div>
+      </div>
       <div id="pass" hidden>
         <label for="residual"
           >Left by plow <output for="residual"></output

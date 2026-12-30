@@ -58,6 +58,7 @@ blank.needsUpdate = true;
 const landscape = /* glsl */ `
 varying vec3 terrainPoint, terrainNormal;
 uniform float relief;
+uniform vec4 terrainClimate;
 uniform sampler2D surfaceField, groundMap, baseMap, paving;
 
 vec3 landscapeColor() {
@@ -96,8 +97,16 @@ vec3 landscapeColor() {
   vec3 soil = mix(vec3(.182,.156,.094), vec3(.36,.264,.158),.43 + cluster.b + .4*tuft.r);
   float bank = smoothstep(.26,.57,steep)*(1.-upland);
   float litter = smoothstep(.20,.85,forest*.91+.24*(1.-lush)+.60*cluster.a+.26*tuft.g+.54*bank);
+  // Season controls phenology only. A storm in spring and an unsnowed
+  // winter both work without changes to mesh geometry or survey overlays.
+  float spring = terrainClimate.x, autumn = terrainClimate.y, winter = terrainClimate.z;
+  grass = mix( grass, mix(vec3(.112,.267,.071), vec3(.273,.345,.115),dry), spring );
+  grass = mix( grass, mix(vec3(.285,.223,.067), vec3(.494,.318,.121),dry), autumn );
+  grass = mix( grass, mix(vec3(.197,.183,.125), vec3(.350,.294,.203),dry), winter );
+  soil *= vec3(1.) + spring*vec3(-.15,-.08,-.10) + autumn*vec3(.18,.025,-.14) - winter*.18;
   vec3 meadow = mix(grass,soil,litter);
   vec3 canopy = mix(vec3(.056,.104,.065), vec3(.114,.164,.078), .45 + ridge.b);
+  canopy *= vec3(1.) + spring*vec3(.03,.10,.01) + autumn*vec3(.22,-.07,-.18) + winter*vec3(-.03,-.145,.04);
   meadow = mix(meadow,canopy,forest*(.28+.72*smoothstep(85.,430.,length(cameraPosition-p))));
   vec3 granite = mix(vec3(.202,.209,.211),vec3(.49,.445,.368),.47+.8*ridge.b+.53*cluster.g);
   // Tonal variation follows local slope on exposed stone and short grass
@@ -107,18 +116,52 @@ vec3 landscapeColor() {
   vec3 ground = mix(meadow,granite,stone);
   ground *= 1. + .22*cluster.r + .10*cluster.g + .18*tuft.r + .085*tuft.g + .11*fine.r + .065*fine.g;
   vec2 siteUV = vec2((p.x+2000.)/4000., (1300.-p.z)/2500.);
-  float hard = texture2D(paving,siteUV).r;
+  // Avoid extending the settlement's outside texels over the ridges.
+  float hard = texture2D(paving,clamp(siteUV,0.,1.)).r;
+  hard *= step(0.,min(siteUV.x,siteUV.y))*step(max(siteUV.x,siteUV.y),1.);
   vec3 gravel = mix(vec3(.124,.12,.107),vec3(.245,.23,.202),.43+.55*tuft.r+.19*cluster.r);
   ground = mix(ground,gravel,.94*smoothstep(.14,.82,hard));
   vec3 water = mix(vec3(.042,.153,.163),vec3(.09,.236,.215),.42+cluster.b+.35*tuft.r);
-  return mix(ground,water,mask.b) * (1. - .42*mask.r);
+  float snow = terrainClimate.w;
+  if(snow > .0001) {
+    // Local north is -Z. Higher ground and sheltered north-facing slopes
+    // retain more snow while steep rock sheds it and pavement stays darker.
+    float elevation = smoothstep(85.,850.,p.y);
+    float shelter = .37*elevation-.145*n.z+.075*mask.r-.066*forest;
+    float cliff = smoothstep(.33,.95,steep);
+    float local = 1.-smoothstep(1100.,4600.,length(cameraPosition-p));
+    float drift = .35*ridge.r+.16*ridge.g+.25*cluster.b+local*(.20*cluster.b+.24*tuft.a+.11*fine.r);
+    float load = snow + shelter + drift - .35*cliff - .44*hard;
+    float pack = smoothstep(.285,.63,load)*smoothstep(0.,.105,snow)*(1.-.7*cliff*cliff);
+    float treeline = forest*smoothstep(130.,530.,length(cameraPosition-p));
+    vec3 powder = mix(vec3(.556,.676,.837),vec3(.853,.882,.91),.61+.42*n.z+.22*cluster.g);
+    powder *= (1.-.07*cliff-.068*hard-.22*treeline)*(1.+.052*tuft.a+.049*cluster.r+.03*fine.r);
+    ground = mix(ground,powder,pack*(1.-.47*hard));
+    water = mix(water,vec3(.09,.187,.213),snow*.65);
+  }
+  return mix(ground,water,mask.b) * (1. - (.42-.16*snow)*mask.r);
 }
 `;
+
+// Share this value across every renderer program compiled for a patch.
+export function groundClimate(material, season, snow) {
+  const state = (material.userData.terrainClimate ??= {
+    value: new T.Vector4(0, 0, 0, 0),
+  });
+  state.value.set(
+    Number(season === "spring"),
+    Number(season === "autumn"),
+    Number(season === "winter"),
+    T.MathUtils.clamp(snow, 0, 1),
+  );
+}
 
 export function terrainMaterial(image, groundMap, baseMap = image, paving) {
   field ??= surfaceField();
   const m = new T.MeshLambertMaterial({ map: image });
+  groundClimate(m, "summer", 0);
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.terrainClimate = m.userData.terrainClimate;
     // Share the mode across programs when near shadows change the defines.
     m.userData.uniform ??= { value: m.userData.relief ?? 2 };
     shader.uniforms.relief = m.userData.uniform;

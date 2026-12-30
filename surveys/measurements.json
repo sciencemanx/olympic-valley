@@ -137,11 +137,11 @@
       ]
     }
   ],
-  "innerPeaks": 36332,
-  "outerPeaks": 177967,
+  "innerPeaks": 36330,
+  "outerPeaks": 177966,
   "canopyNodes": 1207,
   "canopyReturns": 58112908,
   "surveyCells": 113400,
   "surveyedCells": 113400,
-  "peaks": 214299
+  "peaks": 214296
 }

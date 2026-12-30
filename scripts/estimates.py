@@ -56,6 +56,15 @@ def publish():
             & (np.abs(-s * dx + c * dy) < 1.25)
             & (np.abs(heights - tower["height"]) < 1.5)
         )
+    # Two bright lamp returns were previously rendered as trees in the
+    # eastern approach. Require both a horizontal and a height match.
+    signals = json.loads(Path("dossiers/streets/signals.json").read_text())
+    for mast in signals["geometryEstimates"]["masts"]:
+        e, north, z = mast["lamp"]
+        keep &= ~(
+            (np.hypot(x - E - e, y - N - north) < 0.95)
+            & (np.abs(heights - (z - mast["base"][2])) < 0.8)
+        )
     x, y, heights, widths = x[keep], y[keep], heights[keep], widths[keep]
     trees = np.c_[x - E, grade(x, y) - 0.6, N - y, heights, widths]
     trees = canopy.extend(trees, polygons, stats)

@@ -1,3 +1,4 @@
+import { signals } from "./signals.js";
 import { shellSnow } from "./shellSnow.js";
 import { terrainLod } from "./terrainLod.js";
 import { snowSurface } from "./snow.js";
@@ -381,6 +382,8 @@ function detail() {
       const b = document.createElement("button");
       b.textContent = label;
       b.onclick = () => {
+        history.replaceState(null, "", "#entrance");
+        controls.maxPolarAngle = 1.43;
         const [e, n, z] = aim;
         aimHeight = z - world.grade(e, n);
         pose(
@@ -391,6 +394,18 @@ function detail() {
         );
       };
       bar.append(b);
+    }
+    const faces = add("div", "", "viewpoints");
+    for (const [id, title] of [
+      ["signals", "Signals"],
+      ["southbound", "Southbound"],
+      ["west", "Island"],
+      ["east", "Exit"],
+    ]) {
+      const button = document.createElement("button");
+      button.textContent = title;
+      button.onclick = () => choose("entrance-" + id);
+      faces.append(button);
     }
   }
   if (a.apn && !route && !pointMode) {
@@ -549,6 +564,11 @@ function homesView(snap) {
 // Targets in local east, north, up. Fit daylight presets to the exterior
 // photo bearings, with enough space in the frame to include both corners.
 const exteriorViews = {
+  // Faces of the four signal masts. Keep separate from the tower presets.
+  "entrance-signals": [1836.3, 253.2, 70.2, 25, -17, -5.2],
+  "entrance-east": [1837.7, 236.8, 69.8, 20, -96, -5],
+  "entrance-southbound": [1816.9, 230.8, 70.4, 23, 160, -6],
+  "entrance-west": [1816.7, 250.1, 69.75, 17, 21, -6.2],
   "painted-front": [1620.2, 1054.3, 79.6, 26, -45.7, 8.2],
   "painted-deck": [1621.6, 1052.45, 78.65, 27.8, 133, 8.2],
   "painted-roof": [1620, 1053.5, 79.7, 51, 0, 73],
@@ -573,6 +593,7 @@ function exteriorView(id, snap = false) {
 function choose(id, snap = false) {
   const shot = Object.hasOwn(exteriorViews, id) ? id : null;
   if (shot) id = shot.split("-")[0];
+  controls.maxPolarAngle = shot?.startsWith("entrance-") ? 1.76 : 1.43;
   const front = id === "frontage";
   const homes = id === "homes" || front;
   const a = data.sites.find((s) => s.id === id) || data.sites[0];
@@ -1336,7 +1357,7 @@ async function boot() {
   ])
     finishMaterial(mesh.material, "road");
   syncWeather(world, models);
-  windingMesh.add(entrance(world));
+  windingMesh.add(entrance(world), signals(world));
   windingMesh.traverse((o) => {
     if (o.isMesh) o.receiveShadow = true;
   });

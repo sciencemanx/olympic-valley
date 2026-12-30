@@ -1,3 +1,4 @@
+import { offJunction } from "./streets.js";
 import { finishMaterial } from "./weather.js";
 import { facadeMaterials } from "./facades.js";
 import { forest } from "./forest.js";
@@ -223,7 +224,7 @@ export async function estimates(scene, world, refined) {
   const [
     roofs,
     walls,
-    peaks,
+    candidates,
     topUV,
     sideUV,
     topTone,
@@ -254,6 +255,7 @@ export async function estimates(scene, world, refined) {
   // Register roots to the displayed triangles after refinement. Keep the
   // source heights and XY coordinates on disk independent of display LOD.
   await refined;
+  const peaks = offJunction(candidates);
   for (let j = 0; j < peaks.length; j += 5)
     peaks[j + 1] = world.grade(peaks[j], -peaks[j + 2]) - 0.42;
   const trees = forest(peaks, (x, y) => world.habitat(x, y));

@@ -3,7 +3,7 @@ import * as T from "three";
 // Surface study, not routing data. The entrance cross sections and paint below
 // were traced on m_3912055_nw_10_060_20240812.tif in the shared local E,N frame.
 // Allow ~2 m uncertainty and more under tree cover. See dossiers/streets/entrance.md.
-// No signal locations, bridge decks, current lane assignments or access inferred.
+// Signals are a separate survey. Bridge decks and current permissions are unresolved.
 const mix = T.MathUtils.lerp;
 const between = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
 const span = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -83,6 +83,42 @@ const turnout = [
   [1855, 365, 400],
   [1860, 365, 402],
 ];
+
+// The county centerline buffer is narrower than the traced flares. A
+// measured crown can extend above the road without its trunk growing
+// through the asphalt. Keep the candidate survey intact on disk.
+export function offJunction(peaks) {
+  function within(profile, station, across) {
+    if (station < profile[0][0] || station > profile.at(-1)[0]) return false;
+    for (let i = 1; i < profile.length; i++) {
+      const [s, a, b] = profile[i - 1],
+        [t, c, d] = profile[i];
+      if (station > t) continue;
+      const u = (station - s) / (t - s);
+      return across >= mix(a, c, u) && across <= mix(b, d, u);
+    }
+    return false;
+  }
+  let to = 0;
+  for (let j = 0; j < peaks.length; j += 5) {
+    const x = peaks[j],
+      n = -peaks[j + 2];
+    if (
+      x > 1700 &&
+      x < 1890 &&
+      n > 58 &&
+      n < 462 &&
+      (within(river, n, x) ||
+        within(valley, x, n) ||
+        within(spur, n, x) ||
+        within(turnout, x, n))
+    )
+      continue;
+    if (to !== j) for (let k = 0; k < 5; k++) peaks[to + k] = peaks[j + k];
+    to += 5;
+  }
+  return peaks.subarray(0, to);
+}
 
 function grain() {
   const n = 128,
@@ -404,7 +440,7 @@ export function streets(terrain, roads) {
   );
   line(
     [
-      [1818, 227],
+      [1820.4, 226.7],
       [1834, 225],
     ],
     0.43,
@@ -463,7 +499,7 @@ export function streets(terrain, roads) {
         [1780, 110],
         [1794, 150],
         [1808, 191],
-        [1820, 228],
+        [1819.4, 226.35],
       ],
       [
         [1830, 255],
@@ -484,15 +520,17 @@ export function streets(terrain, roads) {
     [1775, 110],
     [1789, 150],
     [1804, 194],
-    [1817, 232],
-    [1823, 251],
+    [1815.9, 228.8],
+  ]);
+  line([
+    [1824.2, 256.4],
     [1835, 291],
     [1845, 327],
     [1854, 363],
     [1864, 390],
   ]);
   line([
-    [1828, 232],
+    [1834.8, 255.5],
     [1837, 263],
     [1849, 305],
   ]);
@@ -536,7 +574,7 @@ export function streets(terrain, roads) {
       );
     }
   }
-  // Raised island shapes. No modeled poles or inferred traffic controls.
+  // Raised island shapes. The signal layer adds local pads at the fitted shafts.
   patch(
     [
       [249, 1812.7, 1813.1],

@@ -220,12 +220,28 @@
       [
         "South tower · October 2022",
         "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=233&pitch=9&fov=38"
+      ],
+      [
+        "East signals · October 2022",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=91&pitch=12&fov=90"
+      ],
+      [
+        "Southwest island · October 2022",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=226&pitch=12&fov=90"
+      ],
+      [
+        "Northwest island · October 2022",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=337&pitch=12&fov=90"
       ]
     ],
     "views": [
       [
         "Street View · entrance",
         "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=277&pitch=6&fov=90"
+      ],
+      [
+        "Signals",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=91&pitch=12&fov=90"
       ],
       [
         "Apple Maps",
@@ -239,7 +255,11 @@
       ],
       [
         "Measured extent",
-        "Two high clusters stand 78.3 m apart on landscaped ground. The crest returns are at 1,884.26 and 1,884.95 m, roughly 20 m above the ground. The panel art, footing details and rear faces are illustrative. The junction layout and paint are approximate traces of the 2024 aerial. Signals and current lane permissions remain unresolved."
+        "Two high clusters stand 78.3 m apart on landscaped ground. The crest returns are at 1,884.26 and 1,884.95 m, roughly 20 m above the ground. The panel art, footing details and rear faces are illustrative. The junction layout and paint are approximate traces of the 2024 aerial. Current lane permissions remain unresolved."
+      ],
+      [
+        "Signal heads",
+        "Four LiDAR-supported masts carry seven overhead and eight lower heads. Street View shows the highway through lights green and protected left arrows red in October 2022. The scene holds that moment. The side head at the southeast corner, pole offsets, island outlines and smaller plates are approximate."
       ]
     ]
   },
@@ -274,7 +294,7 @@
       "The terrain spans roughly 1,826 to 2,746 m above sea level. The valley floor has finer terrain tiles than the high ridges.",
       "The water layer traces Washeshu Creek and the Truckee River from older USGS mapping. It may differ from the current channel.",
       "The survey used 3,758 USGS packets, including 907 to improve roof coverage and 1,207 more to extend canopy coverage. Of the 1,174 source outlines, 29 fall outside the frame and one intersects it by less than half a square metre. Some real buildings are missing from the source.",
-      "Every 25 m cell contains returns. The 214,299 peaks are tree candidates. Species, local ground cover, seasons and snow are illustrative."
+      "Every 25 m cell contains returns. The 214,296 peaks are tree candidates. Species, local ground cover, seasons and snow are illustrative."
     ],
     "sources": [
       [
@@ -288,6 +308,18 @@
     ]
   },
   "activity": [
+    {
+      "title": "16   ·   SR 89 signals",
+      "text": "Four signal and lamp supports follow the point survey. Open the entrance and choose Signals, Southbound or Island to inspect the October 2022 arrangement."
+    },
+    {
+      "title": "15   ·   Snow and plowing",
+      "text": "Choose a fresh fall, a plow pass, wind drifts or thaw. Under Plowed, change how much snow the blade leaves and how much falls later. The banks and travel surface respond independently. These are simulated conditions."
+    },
+    {
+      "title": "14   ·   Ground and canopy",
+      "text": "Scanned grass, soil and rock normals shade the slopes. Nearby blades, shrub sprays, stone and snow-bearing branches transition to simpler shapes with distance."
+    },
     {
       "title": "13   ·   Photo review",
       "text": "Refit the garage stair, porch, rear decks and gables at 155. Compared the 7-Eleven frontage with two exterior photographs. The towers follow the October 2022 road camera."

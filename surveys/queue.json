@@ -60,7 +60,7 @@
     "id": "entrance",
     "title": "Valley entrance",
     "type": "SR 89 junction",
-    "state": "Towers modeled",
+    "state": "Towers and signals",
     "focus": [
       741823.897,
       4343241.992
@@ -71,7 +71,7 @@
       85
     ],
     "summary": "Olympic Valley Road meets SR 89 between two ring-topped towers. The store driveway is a separate turn farther north.",
-    "next": "Measure the island edges, supports and current lane markings. Recheck the tower panels against newer photographs.",
+    "next": "Recheck the island edges, lane paint, southeast secondary head and tower panels against newer imagery.",
     "aim": [
       1786,
       244,

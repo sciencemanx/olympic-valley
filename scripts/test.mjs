@@ -4,6 +4,16 @@ import assert from "node:assert/strict";
 import { readFileSync, statSync, mkdirSync } from "node:fs";
 import { build as store } from "./lots/096-230-036-000.mjs";
 import { chromium } from "playwright";
+for (const check of [
+  "forest",
+  "understory",
+  "terrain",
+  "snow",
+  "lotSnow",
+  "shellSnow",
+  "signals",
+])
+  await import("./tests/" + check + ".mjs");
 const read = (f) => JSON.parse(readFileSync(f, "utf8"));
 const bytes = (file) => statSync("dist/" + file + ".bin").size;
 const map = read("dist/map.json"),
@@ -204,10 +214,25 @@ try {
     await click("#close");
     if (evidence[s.id].dossier) {
       const views = await p.locator("#inspector .viewpoints button").all();
-      assert.equal(views.length, s.id === "winding" ? 4 : 3);
+      assert.equal(
+        views.length,
+        s.id === "entrance" ? 7 : s.id === "winding" ? 4 : 3,
+      );
       for (const v of views) {
         await v.click();
         const label = await v.innerText();
+        if (
+          s.id === "entrance" &&
+          ["Signals", "Southbound", "Island", "Exit"].includes(label)
+        ) {
+          const key =
+            label === "Island"
+              ? "west"
+              : label === "Exit"
+                ? "east"
+                : label.toLowerCase();
+          assert.equal(new URL(p.url()).hash, "#entrance-" + key);
+        }
         if (s.apn)
           assert.equal(
             new URL(p.url()).hash,
@@ -252,7 +277,9 @@ try {
       await slider.focus();
       await slider.press("End");
       await settle();
-      assert((await p.locator(".profile output").innerText()).includes("elev."));
+      assert(
+        (await p.locator(".profile output").innerText()).includes("elev."),
+      );
       await capture(s.id + "-end");
     }
   }

@@ -88,6 +88,14 @@ def extend(trees, polygons, stats):
         e, north = tower["center"]
         keep = (x - E - e) ** 2 + (y - N - north) ** 2 > 6**2
         x, y, heights = x[keep], y[keep], heights[keep]
+    # One coarse cell over the north approach falls inside the flared
+    # asphalt. Eight high returns occupy only 0.21 m vertically (Z 75.18
+    # to 75.39), consistent with a light fixture. See reviews/winter.md.
+    keep = ~(
+        (np.hypot(x - E - 1824.12, y - N - 276.13) < 1.45)
+        & (np.abs(heights - 11.5) < 0.6)
+    )
+    x, y, heights = x[keep], y[keep], heights[keep]
     new = np.c_[
         x - E,
         grade(x, y) - 0.6,

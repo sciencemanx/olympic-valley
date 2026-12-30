@@ -86,3 +86,12 @@ assert.equal(heads.length, 0);
 console.log(
   "Four masts, four lamps, all 15 head positions and bearings, and 13 observed indications passed",
 );
+
+// Both examples are inside an asphalt flare beyond the county buffer.
+// The measured tree to the east of the spur must stay in the forest.
+const { offJunction } = await import("../../src/streets.js");
+const roots = new Float32Array([
+  1835.5, 64, -305.5, 19, 2, 1848.5, 64, -304.5, 20, 2, 1853.5, 64, -268.5, 18,
+  2,
+]);
+assert.deepEqual(Array.from(offJunction(roots)), [1853.5, 64, -268.5, 18, 2]);

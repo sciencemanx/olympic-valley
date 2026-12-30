@@ -168,6 +168,15 @@ export function signals(terrain) {
     // The two west posts occupy the island noses. Small pads meet the
     // existing asphalt layer, whose approximate island outlines stop short.
     post(p, grade - 0.19, footing, 1.48, 0xbcb6a8);
+    // Short post across the SW cut-through. Visible in the 226° view.
+    // The precise base, button and accessible island outline are unresolved.
+    if (id === "SW") {
+      const h = terrain.grade(1809.65, 233.15);
+      const pin = v(1809.65, h, -233.15);
+      post(pin, h + 0.12, h + 0.31, 0.32, zinc);
+      post(pin, h + 0.25, h + 1.59, 0.096, steel);
+      box(pin.clone().add(v(0, 1.19, 0)), face(96), 0.166, 0.26, 0.15, dark);
+    }
     if (id === "NW") {
       box(
         v(1816.22, grade + 0.126, -251.8),

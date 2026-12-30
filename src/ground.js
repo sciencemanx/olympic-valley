@@ -58,7 +58,7 @@ blank.needsUpdate = true;
 const landscape = /* glsl */ `
 varying vec3 terrainPoint, terrainNormal;
 uniform float relief;
-uniform sampler2D surfaceField, groundMap, baseMap;
+uniform sampler2D surfaceField, groundMap, baseMap, paving;
 
 vec3 landscapeColor() {
   // Coordinates are local metres. The shared mask spans the full study area.
@@ -106,12 +106,16 @@ vec3 landscapeColor() {
   meadow *= 1.+.12*fine.b+.13*tuft.a;
   vec3 ground = mix(meadow,granite,stone);
   ground *= 1. + .22*cluster.r + .10*cluster.g + .18*tuft.r + .085*tuft.g + .11*fine.r + .065*fine.g;
+  vec2 siteUV = vec2((p.x+2000.)/4000., (1300.-p.z)/2500.);
+  float hard = texture2D(paving,siteUV).r;
+  vec3 gravel = mix(vec3(.124,.12,.107),vec3(.245,.23,.202),.43+.55*tuft.r+.19*cluster.r);
+  ground = mix(ground,gravel,.94*smoothstep(.14,.82,hard));
   vec3 water = mix(vec3(.042,.153,.163),vec3(.09,.236,.215),.42+cluster.b+.35*tuft.r);
   return mix(ground,water,mask.b) * (1. - .42*mask.r);
 }
 `;
 
-export function terrainMaterial(image, groundMap, baseMap = image) {
+export function terrainMaterial(image, groundMap, baseMap = image, paving) {
   field ??= surfaceField();
   const m = new T.MeshLambertMaterial({ map: image });
   m.onBeforeCompile = (shader) => {
@@ -120,6 +124,7 @@ export function terrainMaterial(image, groundMap, baseMap = image) {
     shader.uniforms.relief = m.userData.uniform;
     shader.uniforms.surfaceField = { value: field };
     shader.uniforms.groundMap = { value: groundMap || blank };
+    shader.uniforms.paving = { value: paving || blank };
     shader.uniforms.baseMap = { value: baseMap };
     shader.vertexShader =
       "varying vec3 terrainPoint, terrainNormal;\n" +

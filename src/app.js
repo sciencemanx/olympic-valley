@@ -1,3 +1,4 @@
+import { framing } from "./framing.js";
 import { updateForest } from "./forest.js";
 import { entrance } from "./entrance.js";
 import { winding } from "./winding.js";
@@ -248,12 +249,13 @@ function detail() {
       );
       add("button", "Frame building", "link").onclick = () => {
         const [x, y] = r.xy;
-        aimHeight = 3;
+        const shot = framing(r, models, roads, world, viewScale());
+        aimHeight = shot.height;
         pose(
           new V(x, world.grade(x, y) + aimHeight, -y),
-          Math.max(40, 3.2 * Math.sqrt(r.area)) * viewScale(),
-          -0.54,
-          1.12,
+          shot.distance,
+          shot.angle,
+          shot.phi,
         );
       };
     }
@@ -461,8 +463,13 @@ function detail() {
           const x = e + Math.sin(bearing) * 12,
             y = n + Math.cos(bearing) * 12;
           station = null;
+          history.replaceState(
+            null,
+            "",
+            label === "Homes" ? "#homes" : "#winding",
+          );
           if (label === "Homes") {
-            pose(new V(1500, 71, -820), 158, -22 * rad, 55 * rad);
+            homesView(false);
           } else if (label === "Court") {
             pose(new V(1616, 79, -1033), 48, -47 * rad, 58 * rad);
           } else
@@ -473,7 +480,11 @@ function detail() {
     }
   }
 }
+function homesView(snap) {
+  pose(new V(1500, 71, -820), 139, -22 * rad, 55 * rad, snap);
+}
 function choose(id, snap = false) {
+  const homes = id === "homes";
   const a = data.sites.find((s) => s.id === id) || data.sites[0];
   station = null;
   route = false;
@@ -495,10 +506,19 @@ function choose(id, snap = false) {
   );
   for (const el of $$("nav button,.pin"))
     el.classList.toggle("active", el.dataset.place === a.id);
-  history.replaceState(null, "", "#" + a.id);
+  history.replaceState(null, "", homes ? "#homes" : "#" + a.id);
   if (w <= 700) collapse(true);
   $("aside").scrollTop = 0;
   detail();
+  if (homes) {
+    const input = $("#inspector input");
+    input.value = Math.round(
+      (880 / surveys.winding.length) * (surveys.winding.profile.length - 1),
+    );
+    input.oninput();
+    station = null;
+    homesView(snap);
+  }
   request();
 }
 function collapse(hide) {
@@ -589,7 +609,7 @@ function dialog(which) {
     add("h3", "Survey layers");
     add(
       "p",
-      "Landscape shows estimated materials on the measured terrain. Aerial shows the 2024 photography. Relief adds 20 m contours. Road widths are approximate. The camera uses grid north. Heights are NAVD88 metres. Road and water lines are map overlays. Parcel edges appear at neighborhood scale.",
+      "Landscape shows estimated materials on the measured terrain. Aerial shows the 2024 photography. Relief adds 20 m contours. Road widths and hard surfaces are estimates. Gray patches do not establish access. The camera uses grid north. Heights are NAVD88 metres. Road and water lines are map overlays. Parcel edges appear at neighborhood scale.",
     );
     add(
       "p",
@@ -1010,7 +1030,21 @@ function frame(t) {
   updateLots?.();
   sun.castShadow = r < 190 && !pointMode;
   if (sun.castShadow) {
-    sun.position.copy(controls.target).add(sunshine);
+    const extent = Math.round(Math.max(46, r * 0.86));
+    if (sun.shadow.camera.right !== extent) {
+      Object.assign(sun.shadow.camera, {
+        left: -extent,
+        right: extent,
+        bottom: -extent,
+        top: extent,
+        near: 0.1,
+        far: extent * 4 + 120,
+      });
+      sun.shadow.camera.updateProjectionMatrix();
+    }
+    sun.position
+      .copy(controls.target)
+      .addScaledVector(sunshine, Math.max(1, extent / 56));
     sun.target.position.copy(controls.target);
   }
   renderer.render(scene, camera);

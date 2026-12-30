@@ -17,7 +17,8 @@
     "facts": [
       "The 1.16 km road has direct connections to Olympic Valley Road, Tiger Tail Road, Trails End, Shoshone Way, Shoshone Court and Painted Rock Court. Forest Glen Road, Victor Drive and Victor Place join through the neighborhood.",
       "Two of the six Winding Creek segments match county maintenance records. The 2013 gate file and resolution describe a partial easement abandonment. The exact current gate position has not been surveyed.",
-      "Four June 2025 Google road cameras cover the approach. At 674 m along the road, a view toward Painted Rock Estates shows two paved passages, central uprights and a private property notice."
+      "Four June 2025 Google road cameras cover the approach. At 674 m along the road, a view toward Painted Rock Estates shows two paved passages, central uprights and a private property notice.",
+      "Homes shows nearby fitted roofs. Cladding, window spacing, colors and foundation treatments are inferred. A gray ground patch can indicate pavement or bare earth and gives no assurance of access."
     ],
     "sources": [
       [
@@ -215,7 +216,7 @@
       ],
       [
         "Measured extent",
-        "Two high clusters stand 78.3 m apart on landscaped ground. The crest returns are at 1,884.26 and 1,884.95 m, roughly 20 m above the ground. The panel art, footing details and rear faces are illustrative. The junction surface comes from the 2024 aerial."
+        "Two high clusters stand 78.3 m apart on landscaped ground. The crest returns are at 1,884.26 and 1,884.95 m, roughly 20 m above the ground. The panel art, footing details and rear faces are illustrative. The junction layout and paint are approximate traces of the 2024 aerial. Signals and current lane permissions remain unresolved."
       ]
     ]
   },
@@ -248,7 +249,8 @@
   "valley": {
     "facts": [
       "The terrain spans roughly 1,826 to 2,746 m above sea level. The valley floor has finer terrain tiles than the high ridges.",
-      "The water layer traces Washeshu Creek and the Truckee River from older USGS mapping. It may differ from the current channel."
+      "The water layer traces Washeshu Creek and the Truckee River from older USGS mapping. It may differ from the current channel.",
+      "The survey used 2,551 USGS point packets. An additional 907 of those target mapped buildings. Of the 1,174 source outlines, 29 fall outside the frame and one intersects it by less than half a square metre. Some real buildings are missing from the source."
     ],
     "sources": [
       [
@@ -262,6 +264,14 @@
     ]
   },
   "activity": [
+    {
+      "title": "09   ·   Building shapes",
+      "text": "Checked 1,174 mapped outlines. The viewer draws 835 fitted forms, 283 masses at the median measured height and 26 outline-only estimates. Two detailed models replace their context shells. Select a parcel for its fit information."
+    },
+    {
+      "title": "08   ·   Landscape",
+      "text": "Added terrain materials, estimated hard surfaces, conifers with three detail levels and an approach study at SR 89. Choose Aerial to compare with the August 2024 photography."
+    },
     {
       "title": "07   ·   Entrance towers",
       "text": "Matched the two tower frames to point clusters on the landscaped sides of the entrance. Checked their bearings from the highway and rejected two lower clusters over pavement. Select Valley entrance for the paired view and individual towers."

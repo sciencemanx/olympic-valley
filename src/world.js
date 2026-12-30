@@ -29,11 +29,12 @@ export class Terrain {
     this.mode = 2;
   }
   async load() {
-    const [manifest, base, image, cover] = await Promise.all([
+    const [manifest, base, image, cover, paving] = await Promise.all([
       json("terrain.json"),
       binary("base", Uint16Array),
       aerial("base"),
       textures.loadAsync("cover.png"),
+      textures.loadAsync("paving.png"),
     ]);
     const { frame, cols, rows, n } = manifest;
     this.manifest = manifest;
@@ -41,7 +42,8 @@ export class Terrain {
     this.top = frame.bounds[3] - frame.origin[1];
     this.size = frame.tile;
     this.cover = cover;
-    this.baseMat = terrainMaterial(image, cover);
+    this.paving = paving;
+    this.baseMat = terrainMaterial(image, cover, image, paving);
     this.baseMat.userData.relief = this.mode;
     for (let j = 0; j < rows; j++)
       for (let i = 0; i < cols; i++) {
@@ -111,7 +113,12 @@ export class Terrain {
         const k = jobs.shift(),
           t = this.tiles[k];
         const [h, tex] = await Promise.all([binary(k, Uint16Array), aerial(k)]);
-        const m = terrainMaterial(tex, this.cover, this.baseMat.map);
+        const m = terrainMaterial(
+          tex,
+          this.cover,
+          this.baseMat.map,
+          this.paving,
+        );
         m.userData.relief = this.mode;
         this.make(t, this.manifest.tiles[k], h, m, false);
         this.request();
@@ -183,7 +190,7 @@ export async function estimates(scene) {
   buildings.add(tops, sides);
   const trees = forest(peaks);
   scene.add(buildings, trees);
-  return { buildings, trees, reports };
+  return { buildings, trees, reports, peaks };
 }
 export async function scan(key) {
   const data = await binary(key, Int16Array);

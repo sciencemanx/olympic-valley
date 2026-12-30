@@ -10,6 +10,7 @@ import cloud
 import estimates
 import landcover
 import mapdata
+import paving
 import publish
 import roof_samples
 import terrain
@@ -58,6 +59,7 @@ if __name__ == "__main__":
         "samples": roof_samples.prepare,
         "estimates": estimates.publish,
         "cover": landcover.publish,
+        "paving": paving.publish,
         "sites": publish.all_sites,
         "ui": ui,
         "lots": lambda: subprocess.run(["node", "scripts/lots.mjs"], check=True),

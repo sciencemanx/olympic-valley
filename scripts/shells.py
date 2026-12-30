@@ -6,6 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
+import shapely as sh
 from geo import OUT, E, L, N, T, bounds, features, grade, rings, write
 from PIL import Image
 from roof_fit import fit, pieces
@@ -49,11 +50,36 @@ def point_height(xy, planes):
     return np.min(xy @ planes[:, :2].T + planes[:, 2], axis=-1)
 
 
+def inset_walls(outline, distance):
+    """Keep corners paired with their roof vertices even along stepped gables."""
+    # The plan is counterclockwise in east/north. Intersect adjoining lines
+    # offset to the left. A small notch can limit projection for the whole run.
+    tangent = np.roll(outline, -1, axis=0) - outline
+    length = np.linalg.norm(tangent, axis=1)
+    tangent /= length[:, None]
+    normals = tangent[:, ::-1] * [-1, 1]
+    bisectors = normals + np.roll(normals, 1, axis=0)
+    denom = (bisectors * normals).sum(1)
+    if denom.min() > 0.16:
+        shift = bisectors / denom[:, None]
+        plan = sh.Polygon(outline)
+        while distance > 0.015:
+            inside = outline + shift * distance
+            vectors = np.roll(inside, -1, axis=0) - inside
+            if np.all((vectors * tangent).sum(1) > 0.025):
+                walls = sh.Polygon(inside)
+                if walls.is_valid and plan.contains(walls):
+                    return inside
+            distance *= 0.65
+    # Never bridge across a cutout or reverse a wall for the sake of a soffit.
+    return outline
+
+
 def segments(ring, planes):
     # Reuse the continuous plane envelope on the perimeter. Split at every
     # actual change of pitch, plus short sections for terrain-following bases.
     edges = []
-    for a, b in zip(ring, np.roll(ring, -1, axis=0)):
+    for i_edge, (a, b) in enumerate(zip(ring, np.roll(ring, -1, axis=0))):
         width = np.linalg.norm(b - a)
         if width < 0.001:
             continue
@@ -72,9 +98,7 @@ def segments(ring, planes):
                     marks.append(t)
         marks.sort()
         for u, v in itertools.pairwise(marks):
-            edges.append(
-                [*(a + (b - a) * u), *(a + (b - a) * v), width, width * u, width * v]
-            )
+            edges.append([*(a + (b - a) * u), *(a + (b - a) * v), i_edge, u, v])
     return np.asarray(edges)
 
 
@@ -85,20 +109,29 @@ def pack(report, center, frame, ring, planes, image):
     roof_xy = top @ frame.T + center
     height = point_height(top, planes)
     roof = np.c_[roof_xy[:, 0] - E, height, N - roof_xy[:, 1]]
+    outline = ring @ frame.T
+    if not sh.is_ccw(sh.LinearRing(outline)):
+        ring = ring[::-1]
+        outline = outline[::-1]
+    distance = 0.44 + 0.22 * seed if len(planes) > 1 else 0.30 + 0.14 * seed
+    inside = inset_walls(outline, distance)
     sections = segments(ring, planes)
     ends = sections[:, :4].reshape(-1, 2)
     rim = point_height(ends, planes)
     edge_xy = ends @ frame.T + center
-    above = grade(*edge_xy.T)
-    # Hold the fascia just inside the outline and share its upper edge with
-    # the roof. Stone bases extend below grade on the downhill side.
+    edge_id = np.repeat(sections[:, 4].astype(int), 2)
+    t = sections[:, 5:7].reshape(-1)
+    vectors = (np.roll(inside, -1, axis=0) - inside)[edge_id]
+    widths = np.linalg.norm(vectors, axis=1)
+    wall_xy = inside[edge_id] + vectors * t[:, None] + center
+    above = grade(*wall_xy.T)
+    # Preserve surveyed roof heights and footprint. The vertical fascia shares
+    # the roof edge. Its lower edge returns to the inner wall as a soffit.
     eave = float(np.percentile(rim, 15))
     datum = min(float(np.median(above)), eave - 2.3)
-    inset = 1 - min(0.035, 0.22 / max(1, np.max(abs(ring))))
-    wall_xy = ends @ frame.T * inset + center
     bottom = np.minimum(above - 2.5, rim - 1.25)
     xx, zz = wall_xy[:, 0] - E, N - wall_xy[:, 1]
-    top_xyz = np.c_[xx, rim - 0.17, zz]
+    top_xyz = np.c_[xx, rim - 0.235, zz]
     low_xyz = np.c_[xx, bottom, zz]
 
     def strip(high, low):
@@ -108,21 +141,29 @@ def pack(report, center, frame, ring, planes, image):
 
     walls = strip(top_xyz, low_xyz)
     outer = np.c_[edge_xy[:, 0] - E, rim, N - edge_xy[:, 1]]
-    lip = strip(outer, top_xyz)
-    roof = np.vstack([roof, lip])
-    u = sections[:, 5:7].reshape(-1)
-    wall_uv = strip(np.c_[u, rim - 0.17 - datum], np.c_[u, bottom - datum])
-    t_uv = np.vstack([top, strip(np.c_[u, rim], np.c_[u, rim - 0.17])])
+    lower = outer - [0, 0.235, 0]
+    u = widths * t
+    wall_uv = strip(np.c_[u, rim - 0.235 - datum], np.c_[u, bottom - datum])
     attr = np.c_[
-        np.repeat(sections[:, 4], 2),
+        widths,
         np.full(len(ends), eave - datum),
         np.full(len(ends), seed),
         above - datum,
     ]
     wall_attr = strip(attr, attr)
     roof_tone = tone(center, frame, ring, image)
+    fascia = strip(outer, lower)
+    soffit = strip(lower, top_xyz)
+    roof = np.vstack([roof, fascia, soffit])
+    # Negative panel flag identifies edge boards for roof finish and snow.
+    t_uv = np.vstack([top, np.full((len(fascia) + len(soffit), 2), -10000.0)])
+    board = WALL_TONES[int(seed * len(WALL_TONES))] * 0.56
     roof_rgb = np.vstack(
-        [color(roof_tone, len(top)), color(roof_tone * 0.64, len(lip))]
+        [
+            color(roof_tone, len(top)),
+            color(board, len(fascia)),
+            color(board * 1.22, len(soffit)),
+        ]
     )
     wall_rgb = color(WALL_TONES[int(seed * len(WALL_TONES))], len(walls))
     report.update(eave=round(eave, 2), peak=round(float(height.max()), 2))

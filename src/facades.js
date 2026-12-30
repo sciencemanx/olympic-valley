@@ -22,6 +22,7 @@ float pitchLine(float x, float pitch, float halfWidth, float px) {
 
 const roofFinish = /* glsl */ `
 vec3 finishRoof(vec3 base) {
+  if(vPanel.x < -9999.)return base;
   vec2 p = vPanel;
   vec2 px = max(.63 * fwidth(p), vec2(.0005));
   float detail = 1. - smoothstep(.045, .165, max(px.x, px.y));
@@ -42,6 +43,7 @@ vec3 finishRoof(vec3 base) {
 
 const wallFinish = /* glsl */ `
 varying vec4 vFacade;
+varying vec3 vEntry,vBay;
 
 float paneBox(vec2 p, vec2 radius, vec2 px) {
   return band(p.x, radius.x, px.x) * band(p.y, radius.y, px.y);
@@ -108,14 +110,17 @@ vec3 finishWall(vec3 paint, vec3 view) {
   float column = floor(p.x / span);
   vec2 q = vec2(p.x - (column + .5) * span, p.y - floorY - storey * .548);
   float room = min(1.22, .337 * span);
-  float style = variation(vec2(min(column, count - column - 1.), seed * 57.));
+  float style = fract(min(column,count-column-1.)*.3818359375 + seed*3.125);
   float paired = step(.56, style);
   float split = max(paired, step(.53, fract(seed * 3.71 + .23 * floorId)));
   float openingWidth = mix(.555 + .324 * style, 1.055, paired);
   vec2 size = vec2(min(room, openingWidth), (.21 + .033 * seed) * storey);
   float sill = floorY + .548 * storey - size.y;
   float highGround = grade - q.x * slope + (size.x + .12) * abs(slope);
-  if (span > 1.65 && floorId >= 0. && sill > highGround + .35 &&
+  float center = p.x-q.x;
+  bool taken = (vEntry.y>0. && abs(center-vEntry.x)<size.x+vEntry.y+.25 && sill<vEntry.z) ||
+    (vBay.y>0. && abs(center-vBay.x)<size.x+vBay.y+.25 && sill<vBay.z);
+  if (!taken && span > 1.65 && floorId >= 0. && sill > highGround + .35 &&
       sill + 2. * size.y < eave - .20) {
     float bay = variation(vec2(column + 55. * seed, floorId));
     float aperture = paneBox(q, size, px);
@@ -150,8 +155,10 @@ function material(wall) {
   // Shared code, distinct program keys for the two attribute layouts.
   mat.customProgramCacheKey = () => (wall ? "alpine-wall" : "alpine-roof");
   mat.onBeforeCompile = (shader) => {
-    const attrs = wall ? "attribute vec4 facade; varying vec4 vFacade;" : "";
-    const assign = wall ? "vFacade = facade;" : "";
+    const attrs = wall
+      ? "attribute vec4 facade; varying vec4 vFacade; attribute vec3 entry,bay; varying vec3 vEntry,vBay;"
+      : "";
+    const assign = wall ? "vFacade = facade; vEntry=entry; vBay=bay;" : "";
     shader.vertexShader =
       "varying vec2 vPanel; " +
       attrs +

@@ -1,0 +1,26 @@
+# Snow scenarios and plow passes
+
+Open [Painted Rock Court](http://127.0.0.1:8878/?season=winter&snow=64#painted). In Landscape, the season menu controls the vegetation preset and storm independently. Any nonzero snow amount loads the four depth textures once. Aerial and Relief preserve the original survey views. The controls and stop are shareable through the local URL.
+
+| Try the same camera | What changes |
+|---|---|
+| [Fresh](http://127.0.0.1:8878/?season=winter&snow=64&storm=fresh#painted) | Uninterrupted snow over the court and driveway |
+| [Clean pass](http://127.0.0.1:8878/?season=winter&snow=64&residual=0#painted) | The sweep moves the most snow onto the shoulders |
+| [Partial pass](http://127.0.0.1:8878/?season=winter&snow=64&residual=16#painted) | 16% remains, with compressed paths across the slush and smaller banks |
+| [Snow after the pass](http://127.0.0.1:8878/?season=winter&snow=64&residual=16&refill=12#painted) | Another nominal 12 cm falls over the old banks and plowed lane, softening the tracks |
+| [Wind drifts](http://127.0.0.1:8878/?season=winter&snow=64&storm=drift#painted) | Two eastward transport steps, with shelter at canopy, terrain breaks and the two modeled lots |
+| [Thaw](http://127.0.0.1:8878/?season=winter&snow=45&storm=thaw#painted) | Exposed ground melts faster than shaded ground or compacted banks |
+
+**Snow amount** scales the original storm. **Left by plow** is a percentage of the initial load on the modeled sweep, from 0 to 60%. **Snow since plowing** adds 0 to 40 cm of nominal fresh fall. Resurfacing never repeats the sweep. Picking another scenario temporarily ignores the two pass controls. A zero snow amount turns all accumulation off. The defaults are a 4% residue and no further fall. No local snowfall, maintenance, tire paths or private clearing schedule was observed. The same settings apply across the map.
+
+## What is baked
+
+The [early experiment](snow-simulation.md) exposed unstable piles concentrated at roof corners. The current implementation separates catchment, redistribution and display, following the design distinction in [Fearing’s snow research](https://www.cs.ubc.ca/labs/imager/th/2000/Fearing2000/). It uses a raster approximation. Wind transport, settling, melt and plowing are artistic scenarios. They have no forecast, safety or structural application.
+
+1. Run `npm run build -- --only snow` after the terrain, map, cover, pavement, peaks, street surveys and lots have been built. [Receiver extraction](../scripts/snow_receivers.mjs) projects the indexed road strips, paths, foreground paving and the two high-detail roof sets. Broad connected inferred pavement receives a lighter pass. The 7-Eleven forecourt mask includes the immediate apron. Large parking lots and inferred driveways have uncertain edges.
+2. [The bake](../scripts/snow.py) independently samples the whole frame at 6 m, the eastern valley at 1.5 m and two 144 m squares at 12.5 cm. Those cell sizes control simulated detail. Survey resolution stays unchanged. The solver reduces deposition at steep slopes, water and tree wells. It reserves an intercepted roof load at the two detailed lots, then distributes a 23.5% share along an exterior band. It transfers swept snow toward the nearest outside cell and spreads excess into available shoulder storage. The full pass uses an assumed bulk density of 157 kg/m³ on the ground and 318 kg/m³ in the banks, versus 122 kg/m³ for fresh fall.
+3. Each independent budget starts after interception, slope and water reductions, with nominal precipitation of 100 kg/m² before reductions and local variation. The ledger compares retained roof mass, ground, plowed banks and any meltwater with received mass. Overlapping grids are never added. Smoothing, centimetre quantization, the road rendering offset, tire shading and independent visual caps fall outside that accounting. The reported residuals test numerical conservation before display. They cannot validate local depths.
+4. The viewer mixes full clearing with an unswept settled layer. A lighter pass lowers the corresponding bank contribution. It adds new precipitation using the fresh deposition field on both surfaces. Additional loading on branches and roofs saturates at the top of the visual range. A separate lifted pavement surface accounts for the existing offsets above the terrain. The tire trajectories are procedural and fade under new snow.
+5. Six nested surface meshes share one draw and transition into field shading from 135 to 229 m. Roof caps use the published roof triangles, railings and decks. In the neighborhood, nearby roofs get one combined mesh with rolled edges. Close conifers have snow deposits that transition into branch and crown shading. Caps are estimated independently of the raster ledger. They do not simulate sliding slabs, icicles, cornice failure or structural response.
+
+Run `node scripts/tests/snow.mjs` to check stored field hashes, budgets, saturation, the road and bank cross-section at 155, reaccumulation and nested surface seams. `npm test` additionally checks the UI, detailed roofs, shell roof edges, trees, placement and the SR 89 signals. The generated depth maps, receipts in dist, imagery and model binaries stay local.

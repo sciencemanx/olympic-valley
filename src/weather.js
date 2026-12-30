@@ -285,7 +285,7 @@ export function finishMaterial(mat, kind, shade = null, glazing = false) {
           float n=-xy.y;
           float bend=length(vec2(min(xy.x-1613.,0.),max(n-1045.,0.)))-7.;
           float path=mix(xy.x-1606.1-.11*(1044.-n),-bend,smoothstep(1043.,1046.,n));
-          float lane=smoothstep(1032.,1035.,n)*(1.-smoothstep(1611.7,1613.8,xy.x));`
+          float lane=smoothstep(1034.,1038.,n)*(1.-smoothstep(1611.7,1613.8,xy.x));`
           }
           float tire=abs(abs(path+.16*m+.05*churn)-.805);
           float pressed=lane*(1.-smoothstep(.072,.24,tire))*(1.-smoothstep(.01,.10,ovNew));

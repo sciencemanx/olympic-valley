@@ -1,6 +1,8 @@
 # Baking fallen snow in Olympic Valley
 
-Research and offline experiment · 30 December 2026
+Initial research and offline experiment · 30 December 2026
+
+The [released snow controls and offline bake](winter.md) supersede the following prototype plan. This page preserves the small test case and its limitations.
 
 **Recommendation.** Keep the live season and snow controls for previews. Bake the geometry of snowbanks, bare patches, buried steps, loaded trees and roof piles offline at a few named moments during a storm. The viewer can then interpolate between compatible states without simulating weather every frame. Start on the court at 155 Painted Rock before committing to valley-wide detail.
 

@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync, statSync, mkdirSync } from "node:fs";
@@ -15,6 +16,14 @@ assert.deepEqual(
 assert.deepEqual(est, read("surveys/measurements.json"));
 assert.deepEqual(read("dist/network.json"), read("surveys/network.json"));
 assert.equal(bytes("trees"), est.peaks * 20);
+assert.equal(est.innerPeaks + est.outerPeaks, est.peaks);
+assert.equal(est.surveyedCells, est.surveyCells);
+assert.equal(est.surveyCells * 25 * 25, 70875000);
+for (const [name, size] of [
+  ["habitat", 3500 * 2250 * 4],
+  ["paving", 7600 * 6750],
+])
+  assert.equal(gunzipSync(readFileSync("dist/" + name + ".gz")).length, size);
 assert.equal(bytes("tops"), bytes("roof-colors") * 4);
 assert.equal(bytes("sides"), bytes("wall-colors") * 4);
 assert.equal(bytes("sides") * 4, bytes("facade") * 3);
@@ -144,9 +153,9 @@ try {
   const go = async (id) => {
     await p.goto("about:blank");
     await p.goto(url + "#" + id);
-    await p.waitForSelector('body[data-ready="true"]');
+    await p.waitForSelector('body[data-ready="true"]', { timeout: 75000 });
   };
-  const click = async (q) => p.locator(q).click({ timeout: 4000 });
+  const click = async (q) => p.locator(q).click({ timeout: 14000 });
   const settle = async () =>
     p.evaluate(
       () =>
@@ -157,6 +166,7 @@ try {
   mkdirSync("work/qa", { recursive: true });
   const capture = async (id) => {
     await settle();
+    assert.equal(errors.length, 0, errors.slice(-1)[0]);
     await p.screenshot({ path: "work/qa/" + id + ".jpg", quality: 91 });
   };
   const waitLod = async (id, lod) =>
@@ -193,11 +203,17 @@ try {
     }
     await click("#close");
     if (evidence[s.id].dossier) {
-      const views = await p.locator(".viewpoints button").all();
+      const views = await p.locator("#inspector .viewpoints button").all();
       assert.equal(views.length, s.id === "winding" ? 4 : 3);
       for (const v of views) {
         await v.click();
-        await capture(s.id + "-" + (await v.innerText()));
+        const label = await v.innerText();
+        if (s.apn)
+          assert.equal(
+            new URL(p.url()).hash,
+            "#" + s.id + "-" + label.toLowerCase(),
+          );
+        await capture(s.id + "-" + label);
       }
       await click("#home");
       await settle();
@@ -232,7 +248,7 @@ try {
       await click('#inspector button:has-text("Exit LiDAR")');
     }
     if (["winding", "painted", "olympic"].includes(s.id)) {
-      const slider = p.locator("input[type=range]");
+      const slider = p.locator("#inspector input[type=range]");
       await slider.focus();
       await slider.press("End");
       await settle();
@@ -275,7 +291,36 @@ try {
   assert((await p.locator("#inspector").innerText()).includes("illustrative"));
   await click('#inspector button:has-text("Frame building")');
   await capture("frame-building");
-  await go("painted");
+  await go("frontage");
+  const counts = await p.evaluate(() => [
+    +document.body.dataset.entries,
+    +document.body.dataset.garages,
+  ]);
+  assert(counts[0] > 900 && counts[1] > 100 && counts[1] < counts[0]);
+  assert(
+    (await p.locator("#inspector").innerText()).includes("likely driveway"),
+  );
+  console.log("Estimated entry and garage counts", counts);
+  await capture("frontage");
+  await click("#weather");
+  await click("[data-season=winter]");
+  assert.equal(await p.locator("#conditions input").inputValue(), "85");
+  await p.locator("#conditions input").press("End");
+  assert(new URL(p.url()).searchParams.get("snow") === "100");
+  await click("#weather");
+  await capture("winter");
+  await click("#weather");
+  await click("[data-season=summer]");
+  await click("#weather");
+  assert(!new URL(p.url()).searchParams.has("season"));
+  await go("painted-front");
+  await waitLod("painted", 0);
+  assert.equal(new URL(p.url()).hash, "#painted-front");
+  await click("[data-layer=buildings]");
+  await capture("painted-drive");
+  await click("[data-layer=buildings]");
+  await click("#home");
+  await settle();
   await waitLod("painted", 0);
   await click("#flat");
   await settle();

@@ -4,7 +4,7 @@ Open [Painted Rock Court](http://127.0.0.1:8878/?season=winter&snow=64#painted).
 
 | Try the same camera | What changes |
 |---|---|
-| [Fresh](http://127.0.0.1:8878/?season=winter&snow=64&storm=fresh#painted) | Uninterrupted snow over the court and driveway |
+| [Fresh](http://127.0.0.1:8878/?season=winter&snow=64&storm=fresh&traffic=none#painted) | Uninterrupted snow over the court and driveway |
 | [Clean pass](http://127.0.0.1:8878/?season=winter&snow=64&residual=0#painted) | The sweep moves the most snow onto the shoulders |
 | [Partial pass](http://127.0.0.1:8878/?season=winter&snow=64&residual=16#painted) | 16% remains, with compressed paths across the slush and smaller banks |
 | [Snow after the pass](http://127.0.0.1:8878/?season=winter&snow=64&residual=16&refill=12#painted) | Another nominal 12 cm falls over the old banks and plowed lane, softening the tracks |
@@ -12,6 +12,15 @@ Open [Painted Rock Court](http://127.0.0.1:8878/?season=winter&snow=64#painted).
 | [Thaw](http://127.0.0.1:8878/?season=winter&snow=45&storm=thaw#painted) | Exposed ground melts faster than shaded ground or compacted banks |
 
 **Snow amount** scales the original storm. **Left by plow** is a percentage of the initial load on the modeled sweep, from 0 to 60%. **Snow since plowing** adds 0 to 40 cm of nominal fresh fall. Resurfacing never repeats the sweep. Picking another scenario temporarily ignores the two pass controls. A zero snow amount turns all accumulation off. The defaults are a 4% residue and no further fall. No local snowfall, maintenance, tire paths or private clearing schedule was observed. The same settings apply across the map.
+
+## Tire tracks
+
+Choose **Tracks** at 155 Painted Rock Court. Compare [no traffic](http://127.0.0.1:8878/?season=winter&snow=64&residual=16&refill=3&traffic=none#painted-tracks), [light traffic](http://127.0.0.1:8878/?season=winter&snow=64&residual=16&refill=3&traffic=light&timing=recent#painted-tracks) and [busy traffic](http://127.0.0.1:8878/?season=winter&snow=64&residual=16&refill=3&traffic=busy&timing=recent#painted-tracks) after a partial pass. The default is **Regular**. The **Before**, **During** and **After** buttons refer to the last cars relative to the snow since the pass, or the original storm if unplowed. Try 14 cm [after the last cars](http://127.0.0.1:8878/?season=winter&snow=64&residual=16&refill=14&traffic=busy&timing=earlier#painted-tracks) and [before the last cars](http://127.0.0.1:8878/?season=winter&snow=64&residual=16&refill=14&traffic=busy&timing=recent#painted-tracks). With no later snowfall, there is no difference in burial on the plowed road.
+
+* [Paths](../src/trafficPaths.js) follow joined county segments, measured cross-sections and the flared court mouth. At 155 the main arrival comes from lower Winding Creek. Further passes reach both garage bays and exit either way. Only the busy state adds a return from farther up the court. [Junction paths](../src/junctionPaths.js) trace SR 89, the Olympic Valley approach and two shop drive movements.
+* [Estimated driveways](../src/drivewayPaths.js) use the shorter route through the road graph to an arterial as the preferred approach. Wall clearance, paving, curvature and grade filter the turns. On this dataset, 110 of 277 candidate garages admit at least one turn and 56 admit all four movements. Of 365 illustrative turns, 191 start at regular density and 174 more appear in the busy setting. A missing path means insufficient support. Neither presence nor absence establishes actual access.
+* [The renderer](../src/traffic.js) combines up to eight wheel pairs per path with seeded variation in tire width, spacing, steering and rear axle cut. A single 2048² RGBA8 texture covers 192 m at 9.375 cm spacing. It uses about 16 MiB and updates when moving to another 24 m cell or changing traffic. A visible footprint within 84 m of the focus fades before its edges. Repeated traffic saturates the packed layer, darkens wet ruts and builds narrow lips. Ruts depress available snow by at most 9.3 cm. Weaker traces disappear first under new snow. A sparse paved mesh can show more of this relief in shading than geometry.
+* The four baked conditions describe the larger snow surface. Traffic mixes their appearance at runtime and does not modify the mass budget. Lane use, passage counts, time, tire behavior and plowing are artistic estimates. There are no simulated collisions or real-time vehicles.
 
 ## What is baked
 

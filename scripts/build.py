@@ -11,6 +11,8 @@ import cloud
 import estimates
 import landcover
 import mapdata
+import materials
+import snow
 import paving
 import publish
 import roof_samples
@@ -62,9 +64,11 @@ if __name__ == "__main__":
         "estimates": estimates.publish,
         "cover": landcover.publish,
         "paving": paving.publish,
+        "materials": materials.publish,
         "sites": publish.all_sites,
         "ui": ui,
         "lots": lambda: subprocess.run(["node", "scripts/lots.mjs"], check=True),
+        "snow": snow.publish,
     }
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", choices=tasks)

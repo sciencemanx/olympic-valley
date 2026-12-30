@@ -25,6 +25,10 @@ The budget closes within 0.000001 kg using unrounded weights. Roof transfer is i
 
 **Failure worth keeping as a test.** At E 1628.125, N 1058.875, the test sent snow into a corner between two eaves. With no deck receiver and no spread during free fall, the pile reached 2.05 m. Doubling the passes changed net roof transfer from 1.59 to 2.22 tonnes. Mass balance alone cannot validate the shape. Use explicit lower receivers and a landing footprint, then compare timestep and resolution sensitivity before showing these depths in the viewer. The probe also omits neighboring buildings, wind, refreezing, longwave exchange, tree unloading and flow through the patch boundary. Its results have no forecasting, engineering, road safety or avalanche application.
 
+## Rerun on the refitted building
+
+After the `e5f4306` roof correction and the canopy extension, the [same experiment](../scripts/experiments/snow_probe.py) covers 293.25 m² of roof. The storm again supplies 122,880 kg, of which the canopy holds 680 kg. About 1,579 kg transfers from roof to ground over 48 passes, rising to 2,188 kg over 96. After thaw and clearing, 109,327 kg remains on terrain and roof, 2,637 kg in banks and 10,236 kg in meltwater. The [unrounded budget](../surveys/snow-probe.json) closes. The peak moved to E 1628.625, N 1050.375 and reaches 1.73 m, still an implausibly concentrated pile. The experiment reads just the main Roof batch and omits the separate chimney cap, decks and other lower receivers.
+
 ## Proposed production bake
 
 ### 1. Establish geometry once

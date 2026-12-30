@@ -1,0 +1,32 @@
+{
+  "input_sha256": {
+    "dist/terrain.json": "450a7227bad6e796b146de8f04d40fa98bea6cff0be0d2695c531b0fe4a1fd65",
+    "dist/3-12.bin": "ae2b052deb519b0d2b89ab1ccde9807386433ea001251d070d01c2b9ca21ca76",
+    "dist/trees.bin": "d62439854ac74bd00172b142c0c4efc89a27dbd86ae55a1f339edccbb64132ef",
+    "dist/street/court.json": "5620d0a840f99b098337650d9685d9b656e17b80ea6157a6cc5840e98994b499",
+    "dist/lot/096-630-017-000/model.json": "00ec486d7e0cf7ce03ff689d44787c3af7bee5638d4073ae09a5491216b5ec5c",
+    "dossiers/streets/winding.json": "540d86497ef428d2f3335a80e33881e5b3b917312a1c2ab76cf4d8cc4e8d989a"
+  },
+  "max_depth_m": 1.7278489515589563,
+  "max_depth_EN": [
+    1628.625,
+    1050.375
+  ],
+  "roof_shed_net_kg_96_passes": 2188.012832706054,
+  "storm_kg": 122880.0,
+  "airborne_loss_kg": 0.0,
+  "crown_kg": 680.1057248699584,
+  "roof_m2": 293.25,
+  "roof_shed_net_kg": 1578.8417894745498,
+  "melt_kg": 10235.75981402149,
+  "bank_kg": 2637.2041378471777,
+  "snow_excluding_banks_kg": 109326.93032326137,
+  "residual_kg": 0.0,
+  "mean_lane_depth_m": 0.018254495438267283,
+  "max_added_bank_m": 0.36606433330128657,
+  "roof_depth_p10_p50_p90_m": [
+    0.013809265832414902,
+    0.20468251995850306,
+    0.323840675502046
+  ]
+}

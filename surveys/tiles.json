@@ -1,0 +1,10 @@
+{
+  "USGS_1M_10_x73y435_CA_SierraNevada_B22.tif": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SierraNevada_B22/TIFF/USGS_1M_10_x73y435_CA_SierraNevada_B22.tif",
+  "USGS_1M_10_x74y435_CA_SierraNevada_B22.tif": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/CA_SierraNevada_B22/TIFF/USGS_1M_10_x74y435_CA_SierraNevada_B22.tif",
+  "m_3912055_nw_10_060_20240812.tif": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/39120/m_3912055_nw_10_060_20240812.tif",
+  "m_3912054_ne_10_060_20240812.tif": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/39120/m_3912054_ne_10_060_20240812.tif",
+  "m_3912055_sw_10_060_20240812.tif": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/39120/m_3912055_sw_10_060_20240812.tif",
+  "m_3912054_se_10_060_20240812.tif": "https://naipeuwest.blob.core.windows.net/naip/v002/ca/2024/ca_060cm_2024/39120/m_3912054_se_10_060_20240812.tif",
+  "096-63.pdf": "https://placerasrstorage.blob.core.usgovcloudapi.net/asr/ASR/Maps/096/096-63.pdf",
+  "096-23.pdf": "https://placerasrstorage.blob.core.usgovcloudapi.net/asr/ASR/Maps/096/096-23.pdf"
+}

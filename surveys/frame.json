@@ -1,0 +1,9 @@
+{
+  "horizontal": "EPSG:26910",
+  "vertical": "NAVD88 metres",
+  "origin": [740000, 4343000, 1800],
+  "bounds": [732000, 4340250, 742500, 4347000],
+  "tile": 750,
+  "axes": ["east", "north", "up"],
+  "renderer": ["east", "up", "-north"]
+}

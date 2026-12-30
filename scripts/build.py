@@ -12,6 +12,7 @@ import mapdata
 import publish
 import terrain
 from geo import OUT, write
+from streets import STREETS, publish_street
 
 
 def ui():
@@ -34,7 +35,9 @@ def ui():
         dst.parent.mkdir(exist_ok=True)
         copyfile(src / "examples/jsm" / name, dst)
     for p in Path("src").iterdir():
-        if p.is_file():
+        if p.suffix == ".js" and p.stem in STREETS:
+            publish_street(p.stem)
+        elif p.is_file():
             copyfile(p, OUT / p.name)
     evidence = json.loads(Path("dossiers/evidence.json").read_text())
     for site in json.loads(Path("surveys/queue.json").read_text()):

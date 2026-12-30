@@ -1,0 +1,15 @@
+{
+  "id": "winding",
+  "approved": true,
+  "stage": "Reviewed for road surface and approach study",
+  "date": "2026-12-30",
+  "researcher": "winding_survey",
+  "builder": "winding_build",
+  "reviewer": "lead",
+  "researchCommit": "e87f098",
+  "inputs": {
+    "md": "fa9705813f8bc82e47dde2bb066f271da61cbc1d4ba35652b6a672e43dcf6edf",
+    "json": "540d86497ef428d2f3335a80e33881e5b3b917312a1c2ab76cf4d8cc4e8d989a"
+  },
+  "review": "Confirmed six primary joins, four Street View positions, separate station 522 maintenance transition and station 674 signed approach camera. Use observed asphalt widths and approximate turnarounds. No invented gate barrier, bridge or upper signs."
+}

@@ -1,0 +1,15 @@
+{
+  "apn": "096-230-036-000",
+  "approved": true,
+  "stage": "Dossier approved for exterior build",
+  "date": "2026-12-30",
+  "researcher": "store_survey",
+  "builder": "store_build",
+  "reviewer": "lead",
+  "researchCommit": "d51bc96",
+  "inputs": {
+    "md": "081d76cc434a4ea18f5ab8197ea075774ee390d14270ab1971f3eb1b12f0fc70",
+    "json": "f04e67bc50eaf22280f58d7955185d9d9f56c9e12b228147ab3f01fd0a333d00"
+  },
+  "review": "Checked the 3041 doorway photograph, two highway panoramas, NAIP, site and APN match. Repeated the 4-plane roof fit on direct returns. Limit work to the northern shop and its immediate apron. The rear, sign dimensions, and attribution of the 2025 roof and siding permits are uncertain. Model the dated exterior as seen."
+}

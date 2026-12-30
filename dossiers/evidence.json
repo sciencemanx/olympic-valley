@@ -1,0 +1,144 @@
+{
+  "shared": [
+    [
+      "USGS project report",
+      "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/metadata/CA_SierraNevada_B22/USGS_CA_SierraNevada_B22_Project_Report.pdf"
+    ],
+    [
+      "County mapping portal",
+      "https://www.placer.ca.gov/2842/GIS-and-Online-Maps"
+    ],
+    [
+      "Microsoft building outlines",
+      "https://github.com/microsoft/USBuildingFootprints"
+    ]
+  ],
+  "winding": {
+    "facts": [
+      "The 1.16 km road has direct connections to Olympic Valley Road, Tiger Tail Road, Trails End, Shoshone Way, Shoshone Court and Painted Rock Court. Forest Glen Road, Victor Drive and Victor Place join through the neighborhood.",
+      "Two of the six Winding Creek segments match county maintenance records. The 2013 gate file and resolution describe a partial easement abandonment. The exact current gate position has not been surveyed.",
+      "Near the bend beyond Trails End, a June 2025 panorama shows unstriped asphalt, a narrow paved edge and wooded shoulders. The gate is not visible from this angle."
+    ],
+    "sources": [
+      [
+        "Winding Creek Road · June 2025",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=6uLSkonKNTBvMnl6cLheWA&heading=49&pitch=0&fov=72"
+      ],
+      [
+        "Placer gate memorandum and exhibits",
+        "https://www.placer.ca.gov/DocumentCenter/View/29542/21a-PDF"
+      ],
+      [
+        "Resolution 2013-211 in board minutes",
+        "https://www.placer.ca.gov/DocumentCenter/View/29798/02a-PDF#page=5"
+      ],
+      [
+        "County-maintained roads",
+        "https://services6.arcgis.com/PArfeTGcwA9RGNzN/ArcGIS/rest/services/CountyMaintainedRoads_260921/FeatureServer/29"
+      ]
+    ]
+  },
+  "painted": {
+    "facts": [
+      "The county address point lies 4.5 m inside the parcel. Its position is west of the mapped roof. The curved driveway comes up the west side of the house from the court.",
+      "A candidate roof outline covers about 278 m². Within it, the middle 80% of accepted LiDAR cells are 4.15–8.82 m above terrain. These estimates include slope and roof variation.",
+      "The court-facing Street View query returned no panorama. No exterior listing photograph was verified. The plain walls and interpolated roof are provisional."
+    ],
+    "sources": [
+      [
+        "County situs record",
+        "https://services6.arcgis.com/PArfeTGcwA9RGNzN/ArcGIS/rest/services/Public_Parcels/FeatureServer/0/query?where=Apn%3D%27096-630-017-000%27&outFields=Apn%2CSitusAddressFull&returnGeometry=false&f=pjson"
+      ],
+      [
+        "County permit archive, page 2",
+        "https://www.placerair.org/ArchiveCenter/ViewFile/Item/800#page=2"
+      ]
+    ]
+  },
+  "seven": {
+    "facts": [
+      "The official locator confirms store 23009 at this address. The county address point is on the paved area south of the northern roof. It is about 152 m north of the highway junction.",
+      "The south-facing sign band, east wall sign, low hipped roof and detached sign are visible from River Road. The second April 2025 panorama separates this building from the structures to the southwest."
+    ],
+    "sources": [
+      [
+        "Frontage from SR 89 · April 2025",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=YL8Oow79Lr6NLA9af7ff8g&heading=329&pitch=1&fov=36"
+      ],
+      [
+        "Side and driveway · April 2025",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=K-p3FNFxTUH2qXScIBupvQ&heading=295&pitch=1&fov=80"
+      ],
+      [
+        "7-Eleven store 23009",
+        "https://www.7-eleven.com/locations/ca/olympic-valley/3041-river-rd-23009"
+      ],
+      [
+        "County address points",
+        "https://services6.arcgis.com/PArfeTGcwA9RGNzN/ArcGIS/rest/services/AddressPoints_LIS/FeatureServer/0"
+      ]
+    ]
+  },
+  "entrance": {
+    "facts": [
+      "The orthophoto shows a broad approach from the west, painted dividers and flared turns. The store drive and the highway junction are separate.",
+      "River Road is also marked State Highway 89 on assessor page 96-23."
+    ],
+    "sources": [
+      [
+        "Assessor map 96-23",
+        "https://placerasrstorage.blob.core.usgovcloudapi.net/asr/ASR/Maps/096/096-23.pdf"
+      ]
+    ]
+  },
+  "olympic": {
+    "facts": [
+      "All fourteen matching centerlines appear in the county-maintained layer. Winding Creek Road and Creeks End Court meet the corridor at distinct nodes.",
+      "The bare-earth surface can dip under bridges, including the Washeshu Creek crossing near Winding Creek Road."
+    ],
+    "sources": [
+      [
+        "Placer County road network",
+        "https://services6.arcgis.com/PArfeTGcwA9RGNzN/ArcGIS/rest/services/Roads/FeatureServer/0"
+      ],
+      [
+        "County bridge discussion",
+        "https://www.placer.ca.gov/DocumentCenter/View/103161/12_Wildfire-Archive-PDF#page=18"
+      ]
+    ]
+  },
+  "valley": {
+    "facts": [
+      "The terrain spans roughly 1,826 to 2,746 m above sea level. The valley floor has finer terrain tiles than the high ridges.",
+      "The water layer traces Washeshu Creek and the Truckee River from older USGS mapping. It may differ from the current channel."
+    ],
+    "sources": [
+      [
+        "Washeshu Creek gaging project",
+        "https://ovpsd.org/wp-content/uploads/2025/07/F-3_Washeshu-Creek-Stream-Flow-Gaging_CEQA-NOE_July-2025.pdf"
+      ],
+      [
+        "County streams",
+        "https://services6.arcgis.com/PArfeTGcwA9RGNzN/ArcGIS/rest/services/Streams/FeatureServer/0"
+      ]
+    ]
+  },
+  "activity": [
+    {
+      "title": "04   ·   Ground imagery",
+      "text": "Verified the 7-Eleven frontage from two April 2025 panoramas. Inspected Winding Creek Road in June 2025 imagery. Painted Rock Court frontage remains unresolved."
+    },
+    {
+      "title": "03   ·   LiDAR context",
+      "text": "659 estimated building forms and 36,333 canopy peaks. Direct point samples are available at both address stops. No detailed exterior has passed independent review."
+    },
+    {
+      "title": "02   ·   Neighborhood checks",
+      "text": "Matched both priority addresses to county parcels and assessor pages. Traced the road network and recorded the gate evidence."
+    },
+    {
+      "title": "01   ·   Base terrain",
+      "text": "Built the 10.5 × 6.75 km window with 24 higher-resolution patches from USGS elevation and USDA aerials."
+    }
+  ]
+}

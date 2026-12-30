@@ -49,4 +49,4 @@ The repeat at `b5b372d` used the same Chrome probe, winter scene, 2494 × 1443 b
 
 ## Release
 
-The integrated `npm test` suite covers foliage, understory, terrain seams, storm states and budgets, both detailed roofs, neighborhood roofs, signal geometry and approval hashes, six stops, four levels at both addresses, profiles, mobile layout and shareable links. The staged rebuild and loopback responses matched all 130 files in the [release receipt](../surveys/viewer-sha256.json).
+The integrated `npm test` suite covers foliage, understory, terrain seams, storm states and budgets, both detailed roofs, neighborhood roofs, signal geometry and approval hashes, six stops, four levels at both addresses, profiles, mobile layout and shareable links. At revision 747a27c, the staged rebuild and loopback responses matched all 130 files then published. See the [subsequent canopy and orbit review](forest.md) and [current release receipt](../surveys/viewer-sha256.json).

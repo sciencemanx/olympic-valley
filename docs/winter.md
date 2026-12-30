@@ -11,7 +11,15 @@ Open [Painted Rock Court](http://127.0.0.1:8878/?season=winter&snow=64#painted).
 | [Wind drifts](http://127.0.0.1:8878/?season=winter&snow=64&storm=drift#painted) | Two eastward transport steps, with shelter at canopy, terrain breaks and the two modeled lots |
 | [Thaw](http://127.0.0.1:8878/?season=winter&snow=45&storm=thaw#painted) | Exposed ground melts faster than shaded ground or compacted banks |
 
-**Snow amount** scales the original storm. **Left by plow** is a percentage of the initial load on the modeled sweep, from 0 to 60%. **Snow since plowing** adds 0 to 40 cm of nominal fresh fall. Resurfacing never repeats the sweep. Picking another scenario temporarily ignores the two pass controls. A zero snow amount turns all accumulation off. The defaults are a 4% residue and no further fall. No local snowfall, maintenance, tire paths or private clearing schedule was observed. The same settings apply across the map.
+**Snow amount** scales the original storm. **Left by plow** is a percentage of the initial load on the modeled sweep, from 0 to 60%. **Snow since plowing** adds 0 to 40 cm of nominal fresh fall. Resurfacing never repeats the sweep. Picking another scenario temporarily ignores the two pass controls. A zero snow amount turns all accumulation off. The defaults are a 4% residue and no further fall. Local snowfall amounts, maintenance intervals, tire paths and private clearing schedules remain unknown. The same settings apply across the map.
+
+## Snow on branches
+
+At 155, choose **Trees**. You can [look up](http://127.0.0.1:8878/?season=winter&snow=64#painted-upward) or [look down over the court](http://127.0.0.1:8878/?season=winter&snow=64#painted-canopy). The weather panel keeps branch snow separate from the banks, roofs and tracks. Deep ground cover can persist after the trees shed their snow.
+
+* **Auto** applies a retention factor to the original storm. Fresh has the highest factor, followed by Plowed, Wind drifts and Thaw. Later snowfall after a plow adds a new load to the branches.
+* [Shed](http://127.0.0.1:8878/?season=winter&snow=64&canopy=shed#painted-trees) clears the branches. [Light](http://127.0.0.1:8878/?season=winter&snow=64&canopy=light#painted-trees) keeps small patches. [Heavy](http://127.0.0.1:8878/?season=winter&snow=64&canopy=heavy#painted-trees) builds thicker deposits. Both Light and Heavy follow the total snow setting. The choice travels with the URL when snow is active.
+* These states illustrate visible snow retention. They do not transfer mass to the ground model. See the [canopy review](../reviews/forest.md) for the reference observations and matched camera tests.
 
 ## Tire tracks
 

@@ -1,0 +1,17 @@
+{
+  "name": "olympic-valley",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": ".venv/bin/python scripts/fetch.py",
+    "build": ".venv/bin/python scripts/build.py",
+    "preview": ".venv/bin/python scripts/serve.py",
+    "test": "node scripts/test.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

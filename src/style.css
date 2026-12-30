@@ -703,6 +703,12 @@ dialog a {
   gap: 3px;
   padding: 3px;
 }
+#tracks .storms {
+  grid-template-columns: repeat(4, 1fr);
+}
+#tracks #trackAge .storms {
+  grid-template-columns: repeat(3, 1fr);
+}
 .storms button {
   font-size: 12px;
   font-weight: 550;
@@ -745,7 +751,7 @@ dialog a {
   }
   #conditions {
     right: 71px;
-    top: min(311px, max(12px, calc(100dvh - 475px)));
+    top: min(311px, max(12px, calc(100dvh - 628px)));
     max-height: calc(100dvh - 24px);
   }
 }

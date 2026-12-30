@@ -1,3 +1,9 @@
+import {
+  trackUniforms,
+  trafficOptions,
+  ageOptions,
+  treadGLSL,
+} from "./traffic.js";
 import { forestClimate } from "./forest.js";
 import { groundClimate } from "./ground.js";
 
@@ -19,6 +25,14 @@ const knob = (name, max, initial = 0) => {
 };
 climate.residual = knob("residual", 60, 4);
 climate.refill = knob("refill", 40);
+const presets = { traffic: "regular", timing: "during" };
+for (const [name, choices] of Object.entries({
+  traffic: trafficOptions,
+  timing: ageOptions,
+})) {
+  const value = params.get(name);
+  climate[name] = choices.includes(value) ? value : presets[name];
+}
 export function loading(state = climate) {
   const plow = state.storm === "plowed" && state.snow > 0;
   const after = plow ? state.refill / 100 : 0;
@@ -71,6 +85,11 @@ export function weatherControls(apply) {
   function display() {
     const percent = Math.round(climate.snow * 100);
     slider.value = percent;
+    panel.querySelector("#tracks").hidden = !percent;
+    panel.querySelector("#trackAge").hidden = climate.traffic === "none";
+    for (const name of Object.keys(presets))
+      for (const b of panel.querySelectorAll("[data-" + name + "]"))
+        b.setAttribute("aria-pressed", climate[name] === b.dataset[name]);
     panel.querySelector("#pass").hidden =
       climate.storm !== "plowed" || !percent;
     for (const k of knobs) {
@@ -109,6 +128,10 @@ export function weatherControls(apply) {
         url.searchParams.set(k, climate[k]);
       else url.searchParams.delete(k);
     }
+    for (const [k, v] of Object.entries(presets)) {
+      if (climate.snow && climate[k] !== v) url.searchParams.set(k, climate[k]);
+      else url.searchParams.delete(k);
+    }
     history.replaceState(null, "", url);
     apply();
   }
@@ -137,6 +160,12 @@ export function weatherControls(apply) {
       climate[k] = e.target.valueAsNumber;
       change();
     };
+  for (const k of Object.keys(presets))
+    for (const b of panel.querySelectorAll("[data-" + k + "]"))
+      b.onclick = () => {
+        climate[k] = b.dataset[k];
+        change();
+      };
   slider.oninput = () => {
     climate.snow = slider.valueAsNumber / 100;
     change();
@@ -160,7 +189,7 @@ export function weatherControls(apply) {
 // Inputs use the published metric frame. Direct GLB geometry is already
 // transformed to that frame during publishing. Surface snow is illustrative.
 export function finishMaterial(mat, kind, shade = null, glazing = false) {
-  const paved = kind === "road" || kind === "apron";
+  const paved = kind === "road" || kind === "apron" || kind === "forecourt";
   const original = mat.onBeforeCompile.bind(mat);
   const key = mat.customProgramCacheKey();
   mat.customProgramCacheKey = () =>
@@ -175,24 +204,24 @@ export function finishMaterial(mat, kind, shade = null, glazing = false) {
       s.uniforms.ovSky = { value: shade.texture };
       s.uniforms.ovFrame = { value: shade.frame };
     }
+    if (paved) Object.assign(s.uniforms, trackUniforms);
     s.vertexShader =
-      (kind === "road"
-        ? "attribute float crossRoad;varying float ovLane;\n"
-        : "") +
-      "uniform float ovSlush,ovNew; varying vec3 ovPoint; varying vec2 ovFace;\n" +
+      (paved ? treadGLSL : "") +
+      "uniform float ovSlush,ovNew,ovPack,ovUnplowed; varying vec3 ovPoint; varying vec2 ovFace;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `
       #include <begin_vertex>
       ovPoint=position;
-      ${kind === "road" ? "ovLane=crossRoad;" : ""}
       ${
         paved
           ? `
       // Paved surfaces sit a few cm above the DEM. Lift the skin with
       // compacted residue and fresh powder so both meet the bank.
       float ridges=sin(.66*position.x+1.41*position.z)*sin(2.71*position.x-.48*position.z);
-      transformed.y+=ovSlush*(.85+.11*ridges)+ovNew*(.91+.045*ridges);`
+      float skin=ovSlush*(.85+.11*ridges)+ovNew*(.91+.045*ridges)+ovUnplowed*min(.052,.56*ovPack);
+      ${kind === "forecourt" ? "skin*=smoothstep(-402.88,-402.45,position.z);" : ""}
+      transformed.y+=skin+rutChange(treads(position.xz),skin);`
           : ""
       }
       ovFace=vec2(abs(normal.y),normal.z*sign(normal.y));`,
@@ -200,7 +229,7 @@ export function finishMaterial(mat, kind, shade = null, glazing = false) {
     s.fragmentShader =
       `
       uniform float ovPack,ovUnplowed,ovSlush,ovNew;
-      ${kind === "road" ? "varying float ovLane;" : ""}
+      ${paved ? treadGLSL : ""}
       varying vec3 ovPoint; varying vec2 ovFace;
       ${
         shade
@@ -273,28 +302,19 @@ export function finishMaterial(mat, kind, shade = null, glazing = false) {
               ? `
           // A wet scrape reads darker than the new powder falling over it.
           float churn=driftAt(xy*vec2(9.2,2.4))-.5;
-          // Traffic compresses the residue from the last pass. Fresh
-          // accumulation progressively buries the tracks. Their trajectories
-          // are illustrative, following strip offsets and the garage curve.
-          ${
-            kind === "road"
-              ? `
-          float path=abs(ovLane+.16*sin(.115*(xy.x+xy.y)))-1.58;
-          float lane=1.;`
-              : `
-          float n=-xy.y;
-          float bend=length(vec2(min(xy.x-1613.,0.),max(n-1045.,0.)))-7.;
-          float path=mix(xy.x-1606.1-.11*(1044.-n),-bend,smoothstep(1043.,1046.,n));
-          float lane=smoothstep(1034.,1038.,n)*(1.-smoothstep(1611.7,1613.8,xy.x));`
-          }
-          float tire=abs(abs(path+.16*m+.05*churn)-.805);
-          float pressed=lane*(1.-smoothstep(.072,.24,tire))*(1.-smoothstep(.01,.10,ovNew));
-          float compact=ovSlush*(.93+1.12*m+.18*churn)*(1.-.68*pressed);
+          vec3 track=treads(xy);
+          float pressed=track.r;
+          float compact=ovSlush*(.93+1.12*m+.18*churn)*(1.-.80*pressed);
           float crust=smoothstep(.001,.066,compact);
           vec3 ice=mix(vec3(.29,.345,.391),vec3(.56,.64,.73),smoothstep(.04,.22,compact));
           diffuseColor.rgb=mix(diffuseColor.rgb*.83,ice,crust);
           diffuseColor.rgb*=1.-.225*pressed*smoothstep(.002,.027,ovSlush);
-          float cover=mix(smoothstep(.0,.07,ovNew*(.95+m))*(1.-.27*pressed),smoothstep(.035,.33,rate),ovUnplowed);`
+          float skin=ovSlush+ovNew+ovUnplowed*ovPack;
+          float cover=mix(smoothstep(.0,.07,ovNew*(.95+m)),smoothstep(.0,.118,ovPack*(1.+m*1.44)),ovUnplowed);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.225,.293),.67*ovUnplowed*smoothstep(.0,.073,ovPack));
+          cover*=1.-pressed*mix(.74,.29,smoothstep(.01,.16,skin));
+          diffuseColor.rgb*=1.-.25*track.g*smoothstep(.003,.026,skin);
+          cover+=cover*(1.-cover)*.52*track.b*smoothstep(.003,.035,skin);`
               : `
           float cover=smoothstep(.08,.52,rate)*smoothstep(.0,.16,ovPack);`
           }

@@ -120,6 +120,23 @@
         ></label>
         <input id="refill" type="range" min="0" max="40" step="1" value="0" />
       </div>
+      <div id="tracks" hidden>
+        <h2 class="storm-title">Traffic</h2>
+        <div class="storms">
+          <button data-traffic="none">None</button>
+          <button data-traffic="light">Light</button>
+          <button data-traffic="regular">Regular</button>
+          <button data-traffic="busy">Busy</button>
+        </div>
+        <div id="trackAge">
+          <h2 class="storm-title">Last cars relative to snowfall</h2>
+          <div class="storms">
+            <button data-timing="earlier">Before</button>
+            <button data-timing="during">During</button>
+            <button data-timing="recent">After</button>
+          </div>
+        </div>
+      </div>
       <p>Simulated snow · Landscape view</p>
     </section>
     <div id="tools">

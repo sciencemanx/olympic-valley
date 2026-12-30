@@ -143,7 +143,6 @@ export function streets(terrain, roads) {
     rgb = [],
     uv = [],
     idx = [],
-    offset = [],
     color = new T.Color();
   // A few tight bends in the county polylines reverse the inner shoulder.
   // Face each road facet upward, even where the projected edge doubles back.
@@ -169,11 +168,6 @@ export function streets(terrain, roads) {
         const [x, y] = between(a, b, j / cols);
         pos.push(x, terrain.grade(x, y) + lift, -y);
         uv.push(x / 5, y / 5);
-        // Suppress tire bands across the painted junction, islands and
-        // lane markings where individual vehicle paths are unresolved.
-        offset.push(
-          cols >= 4 && cols <= 12 ? (j / cols - 0.5) * span(a, b) : 100,
-        );
         color.set(edge && (j === 0 || j === cols) ? edge : shade);
         if (edge)
           color.multiplyScalar(
@@ -607,7 +601,6 @@ export function streets(terrain, roads) {
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
   geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  geo.setAttribute("crossRoad", new T.Float32BufferAttribute(offset, 1));
   geo.computeVertexNormals();
   const mesh = new T.Mesh(
     geo,

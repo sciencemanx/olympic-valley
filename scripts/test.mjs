@@ -12,6 +12,8 @@ for (const check of [
   "lotSnow",
   "shellSnow",
   "signals",
+  "drivewayPaths",
+  "traffic",
 ])
   await import("./tests/" + check + ".mjs");
 const read = (f) => JSON.parse(readFileSync(f, "utf8"));
@@ -216,7 +218,7 @@ try {
       const views = await p.locator("#inspector .viewpoints button").all();
       assert.equal(
         views.length,
-        s.id === "entrance" ? 7 : s.id === "winding" ? 4 : 3,
+        s.id === "entrance" ? 7 : ["painted", "winding"].includes(s.id) ? 4 : 3,
       );
       for (const v of views) {
         await v.click();
@@ -355,7 +357,20 @@ try {
     await p.locator("#" + key).press("End");
     assert.equal(new URL(p.url()).searchParams.get(key), String(limit));
   }
+  for (const key of ["light", "busy", "none", "regular"]) {
+    await click("[data-traffic=" + key + "]");
+    assert.equal(
+      new URL(p.url()).searchParams.get("traffic") ?? "regular",
+      key,
+    );
+    assert.equal(await p.locator("#trackAge").isVisible(), key !== "none");
+  }
+  for (const key of ["recent", "earlier", "during"]) {
+    await click("[data-timing=" + key + "]");
+    assert.equal(new URL(p.url()).searchParams.get("timing") ?? "during", key);
+  }
   await p.locator("#snow").press("Home");
+  assert(!(await p.locator("#tracks").isVisible()));
   assert(!(await p.locator("#pass").isVisible()));
   assert(!new URL(p.url()).searchParams.has("refill"));
   await click("[data-season=summer]");

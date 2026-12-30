@@ -1,3 +1,4 @@
+import { roadTraffic } from "./traffic.js";
 import { signals } from "./signals.js";
 import { shellSnow } from "./shellSnow.js";
 import { terrainLod } from "./terrainLod.js";
@@ -67,7 +68,8 @@ const inspectView = (r) =>
   r < (active?.id === "entrance" ? 300 : 200) &&
   !pointMode &&
   !route &&
-  controls.getPolarAngle() > 0.58;
+  (controls.getPolarAngle() > 0.58 ||
+    (location.hash === "#painted-tracks" && controls.getPolarAngle() > 0.12));
 const parcelsOn = (r) => state.parcels && (!inspectView(r) || forcedParcels);
 scene.add(sun, new T.HemisphereLight(0xe6f2ff, 0xdac8b2, 1.55));
 scene.fog = new T.FogExp2(0xd4e4ef, 0.000062);
@@ -100,6 +102,7 @@ let w,
   updateShellSnow,
   updateTerrain,
   updateSnow,
+  updateTraffic,
   snowLoading,
   updateTrim,
   plants,
@@ -414,6 +417,7 @@ function detail() {
       "Front",
       a.id === "painted" ? "Deck" : "Highway",
       "Roof",
+      ...(a.id === "painted" ? ["Tracks"] : []),
     ]) {
       const button = document.createElement("button");
       button.textContent = label;
@@ -569,6 +573,7 @@ const exteriorViews = {
   "entrance-east": [1837.7, 236.8, 69.8, 20, -96, -5],
   "entrance-southbound": [1816.9, 230.8, 70.4, 23, 160, -6],
   "entrance-west": [1816.7, 250.1, 69.75, 17, 21, -6.2],
+  "painted-tracks": [1604, 1033, 77, 55, -30, 60],
   "painted-front": [1620.2, 1054.3, 79.6, 26, -45.7, 8.2],
   "painted-deck": [1621.6, 1052.45, 78.65, 27.8, 133, 8.2],
   "painted-roof": [1620, 1053.5, 79.7, 51, 0, 73],
@@ -1169,6 +1174,16 @@ function frame(t) {
     left,
     after,
   );
+  const tracksOn =
+    amount > 0 &&
+    state.roads &&
+    !!updateTrim &&
+    !!updateSnow &&
+    climate.traffic !== "none" &&
+    r < 255;
+  if (tracksOn && !updateTraffic)
+    updateTraffic = roadTraffic(renderer, roads, surveys, models, world);
+  updateTraffic?.(camera.position, controls.target, climate, tracksOn);
   updateTrim?.(camera.position);
   if (plants) {
     plants.visible = models.trees.visible && world.mode === 2 && r < 440;

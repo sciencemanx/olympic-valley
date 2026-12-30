@@ -96,9 +96,11 @@ export async function lots(sites, models, camera, terrain, request) {
               if (o.isMesh) {
                 const kind = /roof/i.test(o.name)
                   ? "roof"
-                  : /driveway/i.test(o.name)
-                    ? "apron"
-                    : "lot";
+                  : o.name === "Frontage"
+                    ? "forecourt"
+                    : /driveway/i.test(o.name)
+                      ? "apron"
+                      : "lot";
                 o.material = finishMaterial(
                   o.material.clone(),
                   kind === "roof" && lod < 3 ? "covered" : kind,

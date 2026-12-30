@@ -1,3 +1,4 @@
+import { trackUniforms, treadGLSL } from "./traffic.js";
 import * as T from "three";
 
 // All levels are locked to the same world lattice. A midpoint on the
@@ -191,8 +192,9 @@ export async function snowSurface(world) {
   });
   const mat = new T.MeshLambertMaterial();
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared);
+    Object.assign(s.uniforms, shared, trackUniforms);
     s.vertexShader =
+      treadGLSL +
       vertex +
       s.vertexShader
         .replace(
@@ -204,6 +206,7 @@ export async function snowSurface(world) {
      float radius=distance(cameraPosition,vec3(wp.x,baseY,wp.y));
      float influence=1.-smoothstep(135.,229.,radius);
      float depth=snow*influence;
+     depth+=rutChange(treads(wp),depth);
      float delta=max(.19,position.y*.94);
      vec2 off=vec2(delta,0.);
      float l=levelAt(wp-off),r=levelAt(wp+off),b=levelAt(wp-off.yx),t=levelAt(wp+off.yx);
@@ -214,6 +217,7 @@ export async function snowSurface(world) {
         )
         .replace("#include <begin_vertex>", "vec3 transformed=ovSnowXYZ;");
     s.fragmentShader =
+      treadGLSL +
       fragment +
       s.fragmentShader
         .replace(
@@ -229,13 +233,18 @@ export async function snowSurface(world) {
       float ridge=smoothstep(.01,.67,-crest);
       float soften=smoothstep(.028,.20,d);
       float pattern=granules(p*.74+ovSnowXYZ.y*.38)-.5;
-      vec3 ice=mix(vec3(.29,.397,.522),vec3(.718,.794,.894),soften);
+      vec3 ice=mix(vec3(.371,.464,.571),vec3(.718,.794,.894),soften);
       ice=mix(ice,vec3(.415,.555,.733),hollow*.61);
       ice=mix(ice,vec3(.92,.94,.947),.27*ridge);
       ice*=1.-.265*cover.r-.078*cover.g;
       vec2 sastrugi=mat2(.82,.57,-.57,.82)*p;
       float detail=1.-smoothstep(30.,95.,ovSnowShape.z);
       float relief=(granules(sastrugi*vec2(1.8,7.)+pattern)-.5);
+      vec3 track=treads(p);
+      ice=mix(ice,vec3(.168,.238,.326),track.r*(.59-.26*soften));
+      ice*=1.-.17*track.g;
+      ice+=.084*track.b;
+      float ridgeSurface=relief+5.*(-track.r+.21*track.b);
       diffuseColor.rgb=ice*(1.+.063*pattern+.062*detail*relief);
    `,
         )
@@ -247,7 +256,7 @@ export async function snowSurface(world) {
       vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);
       vec3 u=cross(dy,normal),v=cross(normal,dx);
       float facing=dot(dx,u);
-      vec2 db=vec2(dFdx(relief),dFdy(relief));
+      vec2 db=vec2(dFdx(ridgeSurface),dFdy(ridgeSurface));
       normal=normalize(normal+detail*.006*(u*db.x+v*db.y)/max(abs(facing),.00001)*sign(facing));
    `,
         );

@@ -19,7 +19,7 @@
 body {
   margin: 0;
   overflow: hidden;
-  background: linear-gradient(#b2d7e1, #e0e9df 50%, #cedad4);
+  background: linear-gradient(#96c7e3, #deecee 43%, #d1dcd8);
   height: 100dvh;
 }
 canvas,
@@ -441,7 +441,7 @@ dialog section > div {
     display: none;
   }
   #readout {
-    bottom: 78px;
+    bottom: 10px;
   }
   aside {
     top: 14px;
@@ -582,7 +582,7 @@ dialog section > div {
     border: none;
   }
   #layers .modes button {
-    padding-inline: 26px;
+    padding-inline: clamp(10px, 4vw, 20px);
   }
   #layers button {
     padding: 7px 5px;

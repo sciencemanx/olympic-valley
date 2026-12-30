@@ -14,7 +14,7 @@ const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(47, 1, 0.5, 24000);
 const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setClearColor(0xffffff, 0);
-const sun = new T.DirectionalLight(0xfff1d7, 2.1);
+const sun = new T.DirectionalLight(0xffefd9, 2.38);
 const sunshine = new T.Vector3(-0.52, 0.93, 0.61)
   .normalize()
   .multiplyScalar(105);
@@ -51,8 +51,8 @@ const inspectView = (r) =>
   !route &&
   controls.getPolarAngle() > 0.58;
 const parcelsOn = (r) => state.parcels && (!inspectView(r) || forcedParcels);
-scene.add(sun, new T.HemisphereLight(0xe7f3ff, 0xc0b6a3, 1.7));
-scene.fog = new T.FogExp2(0xcbdce0, 0.000046);
+scene.add(sun, new T.HemisphereLight(0xe6f2ff, 0xdac8b2, 1.55));
+scene.fog = new T.FogExp2(0xd4e4ef, 0.000062);
 const controls = new OrbitControls(camera, canvas);
 controls.minDistance = 12;
 controls.maxDistance = 13500;
@@ -533,7 +533,7 @@ function dialog(which) {
     add("h3", "Survey layers");
     add(
       "p",
-      "Relief shows 20 m contours and estimated road widths. The camera uses grid north. Heights are NAVD88 metres. Road and water lines are map overlays. Parcel edges appear at neighborhood scale.",
+      "Landscape shows estimated materials on the measured terrain. Aerial shows the 2024 photography. Relief adds 20 m contours. Road widths are approximate. The camera uses grid north. Heights are NAVD88 metres. Road and water lines are map overlays. Parcel edges appear at neighborhood scale.",
     );
     add(
       "p",
@@ -626,11 +626,13 @@ function prepareUI() {
       } else state[k] = !state[k];
       request();
     };
-  for (const id of ["photo", "relief"])
+  for (const [mode, id] of ["photo", "relief", "landscape"].entries())
     $("#" + id).onclick = () => {
-      world.setMode(id === "relief");
-      for (const b of $$(".modes button"))
+      world.setMode(mode);
+      for (const b of $$(".modes button")) {
         b.classList.toggle("on", b.id === id);
+        b.setAttribute("aria-pressed", b.id === id);
+      }
       request();
     };
   addEventListener("resize", resize);
@@ -913,6 +915,8 @@ function frame(t) {
   if (flight) move(t);
   const az = controls.getAzimuthalAngle(),
     r = distance();
+  scene.fog.density =
+    0.000056 + 0.000165 * (1 - T.MathUtils.smoothstep(r, 180, 2300));
   if (held.size) {
     const dx = held.has("d") - held.has("a"),
       dy = held.has("s") - held.has("w");
@@ -953,7 +957,7 @@ function frame(t) {
       }
   }
   if (windingMesh) windingMesh.visible = state.roads;
-  if (roadMesh) roadMesh.visible = state.roads && world.relief;
+  if (roadMesh) roadMesh.visible = state.roads && world.mode !== 0;
   updateLots?.();
   sun.castShadow = r < 190 && !pointMode;
   if (sun.castShadow) {

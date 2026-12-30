@@ -1,3 +1,4 @@
+import { terrainMaterial } from "./ground.js";
 import * as T from "three";
 export const json = (url) =>
   fetch(url).then((r) => {
@@ -18,52 +19,28 @@ async function aerial(name) {
   tex.anisotropy = 4;
   return tex;
 }
-function terrainMaterial(image) {
-  const m = new T.MeshLambertMaterial({ map: image });
-  m.onBeforeCompile = (shader) => {
-    m.userData.uniform = shader.uniforms.relief = {
-      value: m.userData.relief || 0,
-    };
-    shader.vertexShader =
-      "varying float heightM;\n" +
-      shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\nheightM=position.y;",
-      );
-    shader.fragmentShader =
-      "varying float heightM;uniform float relief;\n" +
-      shader.fragmentShader.replace(
-        "#include <map_fragment>",
-        `#include <map_fragment>
-  if(relief>0.5){
-   float level=heightM/20.;
-   float line=1.-smoothstep(0.,max(0.0005,1.25*fwidth(level)),abs(fract(level+.5)-.5));
-   vec3 base=mix(vec3(.20,.35,.27),vec3(.63,.62,.46),smoothstep(32.,510.,heightM));
-   diffuseColor.rgb=mix(base,vec3(.84,.85,.78),smoothstep(430.,900.,heightM))*(1.-.29*line);
-  }else{diffuseColor.rgb=pow(diffuseColor.rgb,vec3(.92)) * vec3(.90,1.,.98);}`,
-      );
-  };
-  return m;
-}
 export class Terrain {
   constructor(scene, request) {
     this.scene = scene;
     this.request = request;
     this.tiles = {};
-    this.relief = false;
+    this.mode = 2;
   }
   async load() {
-    const [manifest, base, image] = await Promise.all([
+    const [manifest, base, image, cover] = await Promise.all([
       json("terrain.json"),
       binary("base", Uint16Array),
       aerial("base"),
+      textures.loadAsync("cover.png"),
     ]);
     const { frame, cols, rows, n } = manifest;
     this.manifest = manifest;
     this.left = frame.bounds[0] - frame.origin[0];
     this.top = frame.bounds[3] - frame.origin[1];
     this.size = frame.tile;
-    this.baseMat = terrainMaterial(image);
+    this.cover = cover;
+    this.baseMat = terrainMaterial(image, cover);
+    this.baseMat.userData.relief = this.mode;
     for (let j = 0; j < rows; j++)
       for (let i = 0; i < cols; i++) {
         const k = j + "-" + i,
@@ -112,12 +89,12 @@ export class Terrain {
     Object.assign(tile, { mesh, h, n });
     this.scene.add(mesh);
   }
-  setMode(on) {
-    this.relief = on;
+  setMode(mode) {
+    this.mode = mode;
     for (const { mesh } of Object.values(this.tiles)) {
       const d = mesh.material.userData;
-      d.relief = +on;
-      if (d.uniform) d.uniform.value = +on;
+      d.relief = mode;
+      if (d.uniform) d.uniform.value = mode;
     }
   }
   async refine(target) {
@@ -132,8 +109,8 @@ export class Terrain {
         const k = jobs.shift(),
           t = this.tiles[k];
         const [h, tex] = await Promise.all([binary(k, Uint16Array), aerial(k)]);
-        const m = terrainMaterial(tex);
-        m.userData.relief = +this.relief;
+        const m = terrainMaterial(tex, this.cover, this.baseMat.map);
+        m.userData.relief = this.mode;
         this.make(t, this.manifest.tiles[k], h, m, false);
         this.request();
         await new Promise(requestAnimationFrame);

@@ -8,6 +8,7 @@ from shutil import copyfile
 
 import cloud
 import estimates
+import landcover
 import mapdata
 import publish
 import terrain
@@ -54,6 +55,7 @@ if __name__ == "__main__":
         "map": mapdata.publish,
         "cloud": cloud.prepare,
         "estimates": estimates.publish,
+        "cover": landcover.publish,
         "sites": publish.all_sites,
         "ui": ui,
         "lots": lambda: subprocess.run(["node", "scripts/lots.mjs"], check=True),

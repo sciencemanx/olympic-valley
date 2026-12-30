@@ -59,11 +59,13 @@ const limits = {
     [1162.2, -0.3, 0.3],
   ],
   court: [
-    // The wide northern seam meets the private apron at E1606.5 N1031.4.
-    [0, -8.2, 7.8],
-    [5, -7.8, 6.1],
-    [10, -7.6, 5.2],
-    [15, -6.2, 4.9],
+    // The 2024 aerial shows asphalt up to N1034, then curving south.
+    // Overlap the private apron starter and meet the walk at E1616.3 N1032.64.
+    [0, -9.9, 7.8],
+    [5, -10.35, 6.1],
+    [10, -10.55, 5.2],
+    [13, -10.42, 5.05],
+    [15, -7.2, 4.9],
     [22, -4.8, 4.4],
     [32, -2.6, 4.5],
     [39, -2.5, 4.5],

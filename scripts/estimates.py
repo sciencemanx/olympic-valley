@@ -1,6 +1,7 @@
 """Viewer context only. Estimate continuous upper surfaces and canopy peaks, not finished lots."""
 
 import json
+from pathlib import Path
 
 import numpy as np
 import rasterio.features
@@ -159,6 +160,21 @@ def publish():
     x, y = j + X + 0.5, Y - i - 0.5
     heights = height[i, j]
     widths = np.clip(0.85 + heights * 0.095, 1.5, 4.4)
+    # The south frame creates a canopy peak. Reject only returns on a narrow
+    # surveyed tower axis at a compatible height. Keep the raw cloud intact.
+    survey = json.loads(Path("dossiers/streets/entrance.json").read_text())
+    keep = np.ones(len(x), dtype=bool)
+    for tower in survey["estimates"]["towers"]:
+        e, n0 = tower["center"]
+        angle = np.radians(tower["axisCCWFromEast"])
+        c, s = np.cos(angle), np.sin(angle)
+        dx, dy = x - E - e, y - N - n0
+        keep &= ~(
+            (np.abs(c * dx + s * dy) < 5.5)
+            & (np.abs(-s * dx + c * dy) < 1.25)
+            & (np.abs(heights - tower["height"]) < 1.5)
+        )
+    x, y, heights, widths = x[keep], y[keep], heights[keep], widths[keep]
     trees = np.c_[x - E, grade(x, y) - 0.6, N - y, heights, widths]
     trees.astype("<f4").tofile(OUT / "trees.bin")
     stats["peaks"] = len(trees)

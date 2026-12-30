@@ -1,3 +1,4 @@
+import { finishMaterial } from "./weather.js";
 import { facadeMaterials } from "./facades.js";
 import { forest } from "./forest.js";
 import { terrainMaterial } from "./ground.js";
@@ -21,6 +22,29 @@ async function aerial(name) {
   tex.anisotropy = 4;
   return tex;
 }
+// Raw mask bytes preserve probabilities and share storage with the CPU
+// sampler. Raster row zero faces north. No canvas premultiplication.
+async function mask(name, w, h, channels) {
+  const response = await fetch(name + ".gz");
+  if (!response.ok) throw Error(name);
+  const bytes = new Uint8Array(
+    await new Response(
+      response.body.pipeThrough(new DecompressionStream("gzip")),
+    ).arrayBuffer(),
+  );
+  if (bytes.length !== w * h * channels) throw Error("Invalid field " + name);
+  const tex = new T.DataTexture(
+    bytes,
+    w,
+    h,
+    channels === 1 ? T.RedFormat : T.RGBAFormat,
+  );
+  tex.minFilter = T.LinearMipmapLinearFilter;
+  tex.magFilter = T.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
 export class Terrain {
   constructor(scene, request) {
     this.scene = scene;
@@ -29,12 +53,13 @@ export class Terrain {
     this.mode = 2;
   }
   async load() {
-    const [manifest, base, image, cover, paving] = await Promise.all([
+    const [manifest, base, image, cover, paving, habitat] = await Promise.all([
       json("terrain.json"),
       binary("base", Uint16Array),
       aerial("base"),
       textures.loadAsync("cover.png"),
-      textures.loadAsync("paving.png"),
+      mask("paving", 7600, 6750, 1),
+      mask("habitat", 3500, 2250, 4),
     ]);
     const { frame, cols, rows, n } = manifest;
     this.manifest = manifest;
@@ -43,7 +68,15 @@ export class Terrain {
     this.size = frame.tile;
     this.cover = cover;
     this.paving = paving;
-    this.baseMat = terrainMaterial(image, cover, image, paving);
+    this.conditions = habitat;
+    const canvas = document.createElement("canvas");
+    canvas.width = cover.image.width;
+    canvas.height = cover.image.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(cover.image, 0, 0);
+    this.coverCells = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    canvas.width = canvas.height = 1;
+    this.baseMat = terrainMaterial(image, cover, image, paving, habitat);
     this.baseMat.userData.relief = this.mode;
     for (let j = 0; j < rows; j++)
       for (let i = 0; i < cols; i++) {
@@ -118,6 +151,7 @@ export class Terrain {
           this.cover,
           this.baseMat.map,
           this.paving,
+          this.conditions,
         );
         m.userData.relief = this.mode;
         this.make(t, this.manifest.tiles[k], h, m, false);
@@ -126,6 +160,29 @@ export class Terrain {
       }
     };
     await Promise.all([work(), work(), work()]);
+  }
+  pavingAt(x, y) {
+    const i = Math.floor(x + 5000),
+      j = Math.floor(4000 - y);
+    if (i < 0 || i >= 7600 || j < 0 || j >= 6750) return 0;
+    return this.paving.image.data[j * 7600 + i] / 255;
+  }
+  habitat(x, y) {
+    const i = Math.max(0, Math.min(3499, Math.floor((x + 8000) / 3)));
+    const j = Math.max(0, Math.min(2249, Math.floor((4000 - y) / 3)));
+    const k = (j * 3500 + i) * 4,
+      m = this.conditions.image.data,
+      c = this.coverCells;
+    return {
+      shade: c[k] / 255,
+      forest: c[k + 1] / 255,
+      water: c[k + 2] / 255,
+      road: m[k] / 255,
+      house: m[k + 1] / 255,
+      wet: m[k + 2] / 255,
+      rock: m[k + 3] / 255,
+      paved: this.pavingAt(x, y),
+    };
   }
   grade(x, y) {
     const u = (x - this.left) / this.size,
@@ -161,7 +218,7 @@ function shell(positions, uv, colors, material, facade) {
   return obj;
 }
 
-export async function estimates(scene) {
+export async function estimates(scene, world, refined) {
   const [
     roofs,
     walls,
@@ -185,12 +242,22 @@ export async function estimates(scene) {
   ]);
   const { roof, wall } = facadeMaterials();
   const buildings = new T.Group();
-  const tops = shell(roofs, topUV, topTone, roof);
+  const tops = shell(roofs, topUV, topTone, finishMaterial(roof, "shell"));
   const sides = shell(walls, sideUV, wallTone, wall, facade);
+  for (const name of ["entry", "bay"])
+    sides.geometry.setAttribute(
+      name,
+      new T.BufferAttribute(new Float32Array(walls.length), 3),
+    );
   buildings.add(tops, sides);
-  const trees = forest(peaks);
+  // Register roots to the displayed triangles after refinement. Keep the
+  // source heights and XY coordinates on disk independent of display LOD.
+  await refined;
+  for (let j = 0; j < peaks.length; j += 5)
+    peaks[j + 1] = world.grade(peaks[j], -peaks[j + 2]) - 0.42;
+  const trees = forest(peaks, (x, y) => world.habitat(x, y));
   scene.add(buildings, trees);
-  return { buildings, trees, reports, peaks };
+  return { buildings, trees, reports, peaks, tops, sides };
 }
 export async function scan(key) {
   const data = await binary(key, Int16Array);

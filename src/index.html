@@ -64,6 +64,47 @@
         <div id="inspector"></div>
       </div>
     </aside>
+    <button
+      id="weather"
+      aria-label="Season and snow"
+      aria-expanded="false"
+      aria-controls="conditions"
+    >
+      <svg
+        width="19"
+        height="19"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+      >
+        <circle cx="12" cy="12" r="4.75" />
+        <path
+          d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"
+        /></svg
+      ><span>Summer</span
+      ><svg width="11" height="8" viewBox="0 0 11 8">
+        <path
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          d="m1 2 4.5 4L10 2"
+        />
+      </svg>
+    </button>
+    <section id="conditions" aria-label="Landscape conditions" hidden>
+      <h2>Season</h2>
+      <div class="viewpoints">
+        <button data-season="spring">Spring</button
+        ><button data-season="summer">Summer</button>
+        <button data-season="autumn">Autumn</button
+        ><button data-season="winter">Winter</button>
+      </div>
+      <label for="snow">Snow cover <strong>0%</strong></label>
+      <input type="range" min="0" max="100" step="1" id="snow" value="0" />
+      <p>Illustrative conditions · Landscape view</p>
+    </section>
     <div id="tools">
       <button id="north" title="Face grid north" aria-label="Face grid north">
         <b>N</b

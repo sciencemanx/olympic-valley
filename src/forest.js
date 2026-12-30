@@ -1,7 +1,7 @@
 import * as T from "three";
 
 // Crown, bark and branching are illustrative. Each instance retains its
-// measured base and height. Unit tree coordinates run from ground to leader.
+// surveyed position and height on the rendered terrain. Unit tree coordinates run from ground to leader.
 const turn = 2 * Math.PI;
 function sequence(seed) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -38,13 +38,13 @@ function sprays() {
       const side = j % 2 === 0 ? -1 : 1;
       const w =
         side *
-        (0.56 + 0.44 * rand()) *
+        (0.31 + 0.69 * rand()) *
         (0.56 + 0.44 * Math.sin(Math.PI * u)) *
         98 *
         (1 - 0.78 * u);
       const h = (21 + 51 * rand()) * (1 - 0.81 * u);
       const tone = 140 + 49 * u + rand() * 34;
-      twig(x, 128, h, w, 5, tone);
+      twig(x, 128, h, w, 3.5, tone);
       for (let k = 0; k < 22; k++) {
         const f = k / 23;
         const reach = (0.54 + 0.46 * rand()) * (1 - 0.45 * f);
@@ -55,7 +55,7 @@ function sprays() {
           128 + f * w,
           vx,
           vy,
-          3 + 3 * rand(),
+          1.65 + 1.85 * rand(),
           tone + 30 * f + 24 * rand(),
         );
       }
@@ -70,12 +70,12 @@ function sprays() {
     g.beginPath();
     g.rect(0, 0, 256, 256);
     g.clip();
-    g.fillStyle = "#cacaca";
-    g.fillRect(0, 55, 256, 146);
-    for (let j = 0; j < 1030; j++) {
+    // Leave sky visible through the outer leaves. Concentrate growth at
+    // individual buds so that a whole crown cannot read as a solid pod.
+    for (let j = 0; j < 693; j++) {
       const x = 256 * rand(),
         y = 12 + 232 * rand();
-      const radius = (5 + rand() * 8) * (0.55 + 0.48 * Math.sin(y / 82));
+      const radius = (3.3 + rand() * 7.2) * (0.34 + 0.72 * Math.sin(y / 82));
       const gray = 143 + Math.floor(112 * rand());
       g.fillStyle = "rgb(" + gray + "," + gray + "," + gray + ")";
       g.beginPath();
@@ -89,6 +89,7 @@ function sprays() {
   g.fillRect(494, 526, 36, 36);
   const texture = new T.CanvasTexture(canvas);
   texture.flipY = false;
+  texture.anisotropy = 4;
   return texture;
 }
 
@@ -242,7 +243,7 @@ function shape(family, variant, lod) {
   if (leafy) {
     // Real bare stems and forking limbs stay in the winter draw range.
     const buds = [];
-    const n = [9, 6, 4, 2][lod];
+    const n = [9, 7, 4, 2][lod];
     for (let j = 0; j < n; j++) {
       const t = j / n,
         a = 2.39996 * j + rand() * 0.45;
@@ -300,7 +301,7 @@ function shape(family, variant, lod) {
         );
       }
       for (let j = 0; j < sides; j++) {
-        const k = (j + 1) % sides;
+        const k = j + 1;
         vertex(j, 0);
         vertex(j, 1);
         vertex(k, 1);
@@ -340,7 +341,7 @@ function shape(family, variant, lod) {
           const a = angle + (turn * j) / count + 0.33 * rand(),
             b = a + Math.PI / 2;
           const y = h + (0.5 - rand()) * 0.081 * (1 - t);
-          const length = radius(t) * (0.67 + 0.55 * rand());
+          const length = radius(t) * (0.61 + 0.63 * rand());
           const tip = Math.min(
             1,
             y + length * (rise * t - sag + 0.038 * rand()),
@@ -377,15 +378,15 @@ function shape(family, variant, lod) {
           }
           for (const sign of [-1, 1]) {
             const wing = (p, drop) =>
-              add(p, v(b, sign * length * 0.64, -length * drop));
+              add(p, v(b, sign * length * 0.58, -length * drop));
             const shade = v(a + sign * 0.52, 1, 4.6),
               up = v(a, 1, 8);
             const edge = sign === 1 ? 0.993 : 0.007;
             const points = [
               root,
               end,
-              wing(end, skirt * 0.75),
-              wing(root, skirt),
+              wing(end, skirt * 0.58),
+              wing(root, skirt * 0.68),
             ];
             const tex = [
               atlas(0, 0.5, tile),
@@ -434,7 +435,7 @@ function shape(family, variant, lod) {
     if (lod < 2) {
       for (let i = 0; i < 4; i++) {
         const tip = i === 3 ? 1 : foot + (1 - foot) * (i * 0.25 + 0.41);
-        crown(i * 0.25, tip, lod === 0 ? 0.32 : 0.52, 4, i * 0.41);
+        crown(i * 0.25, tip, lod === 0 ? 0.21 : 0.39, 4, i * 0.41);
       }
     } else {
       const tiers = lod === 2 ? 4 : 5;
@@ -442,7 +443,7 @@ function shape(family, variant, lod) {
         const t = i / tiers;
         const tip =
           i === tiers - 1 ? 1 : foot + (1 - foot) * (t + 1.82 / tiers);
-        crown(t, tip, lod === 2 ? 0.66 : 1.02, lod === 2 ? 4 : 3, 0.38 * i);
+        crown(t, tip, lod === 2 ? 0.54 : 1.02, lod === 2 ? 4 : 3, 0.38 * i);
       }
     }
   }
@@ -463,7 +464,7 @@ function shape(family, variant, lod) {
 function material(climate, texture) {
   const m = new T.MeshLambertMaterial({
     map: texture,
-    alphaTest: texture ? 0.285 : 0,
+    alphaTest: texture ? 0.355 : 0,
     vertexColors: true,
     side: T.DoubleSide,
   });
@@ -474,9 +475,19 @@ function material(climate, texture) {
       attribute vec2 treePart;
       varying vec2 frost;
     ` +
-      shader.vertexShader.replace(
-        "#include <color_vertex>",
-        `
+      shader.vertexShader
+        .replace(
+          "#include <project_vertex>",
+          `
+        #include <project_vertex>
+        // Clear the near plane if the eye physically enters this crown.
+        float reach=length(instanceMatrix[0].xyz);
+        if(distance(cameraPosition.xz,base.xz)<reach*1.15+.55 && cameraPosition.y<base.y+instanceMatrix[1].y+.45) gl_Position=vec4(2.,2.,2.,1.);
+      `,
+        )
+        .replace(
+          "#include <color_vertex>",
+          `
       #include <color_vertex>
       float spring=forestWeather.x, autumn=forestWeather.y, winter=forestWeather.z;
       float amount=forestWeather.w;
@@ -499,7 +510,7 @@ function material(climate, texture) {
       float powder=localPack*.61+exposure+.115*focus;
       frost=vec2(smoothstep(.76,1.20,powder)*smoothstep(.0,.22,amount)*smoothstep(0.,.39,exposure),focus);
     `,
-      );
+        );
     shader.fragmentShader =
       "varying vec2 frost;\n" +
       shader.fragmentShader
@@ -601,16 +612,28 @@ export function forest(peaks, habitat) {
     tree.userData = { lod, leafy, solid };
     group.add(tree);
   }
+  const far = distant(peaks, climate, group.children);
+  group.userData.far = far;
+  group.add(far);
   return group;
 }
 
 const detailDistances = [120, 395, 820];
 export function updateForest(trees, target, r, eye) {
-  const extent = Math.min(2400, Math.max(610, r * 1.35));
+  const far = trees.userData.far;
+  const flags = far.geometry.attributes.activeCrown;
+  let changed = false;
   for (const tree of trees.children) {
+    if (tree === far) continue;
     const d = tree.boundingBox.distanceToPoint(target);
-    tree.visible = d < extent;
-    if (!tree.visible) continue;
+    const visible = tree.boundingBox.distanceToPoint(eye ?? target) < 1100;
+    if (visible !== tree.visible) {
+      const start = tree.userData.offset;
+      flags.array.fill(visible ? 0 : 1, start, start + tree.count);
+      changed = true;
+      tree.visible = visible;
+    }
+    if (!visible) continue;
     // The distance to the eye keeps nearby trees detailed when orbiting
     // above a distant point. Hysteresis prevents repeated swaps at a boundary.
     const distance = eye
@@ -627,4 +650,78 @@ export function updateForest(trees, target, r, eye) {
     tree.material = level === 3 ? solid : leafy;
     tree.castShadow = tree.receiveShadow = r < 190 && d < 65;
   }
+  if (changed) flags.needsUpdate = true;
+}
+
+// Beyond the branch meshes, one screen-aligned crown per measured peak.
+// The active flag follows the same cell as the detailed mesh so the two
+// representations can never double up, even on an oblique flight.
+function distant(peaks, climate, cells) {
+  const count = peaks.length / 5;
+  const geo = new T.BufferGeometry();
+  const locations = new Float32Array(count * 3),
+    size = new Float32Array(count * 2);
+  const tint = new Float32Array(count * 3);
+  const flags = new T.BufferAttribute(new Uint8Array(count), 1);
+  let offset = 0;
+  const m = new T.Matrix4();
+  for (const tree of cells) {
+    tree.userData.offset = offset;
+    for (let i = 0; i < tree.count; i++, offset++) {
+      tree.getMatrixAt(i, m);
+      const e = m.elements;
+      locations.set([e[12], e[13] + e[5] * 0.55, e[14]], offset * 3);
+      size.set([e[5], Math.hypot(e[0], e[2])], offset * 2);
+      tint.set(tree.instanceColor.array.subarray(3 * i, 3 * i + 3), offset * 3);
+    }
+  }
+  geo.setAttribute("position", new T.BufferAttribute(locations, 3));
+  geo.setAttribute("dimension", new T.BufferAttribute(size, 2));
+  geo.setAttribute("color", new T.BufferAttribute(tint, 3));
+  geo.setAttribute("activeCrown", flags);
+  const pointScale = { value: 1 };
+  const mtl = new T.ShaderMaterial({
+    uniforms: { forestWeather: climate, pointScale },
+    vertexColors: true,
+    vertexShader: `
+    uniform float pointScale;
+    uniform vec4 forestWeather;
+    attribute vec2 dimension;
+    attribute float activeCrown;
+    varying vec3 shade;
+    varying vec2 profile;
+    void main(){
+      vec4 q=modelViewMatrix*vec4(position,1.);
+      gl_Position=projectionMatrix*q;
+      if(activeCrown<.5||q.z>=0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
+      float pitch=abs(viewMatrix[1].z);
+      float span=max(2.*dimension.y,dimension.x*sqrt(max(0.,1.-pitch*pitch))*.83);
+      gl_PointSize=max(1.,span*pointScale/-q.z);
+      profile=vec2(min(.5,dimension.y/span*1.23),pitch);
+      float fog=1.-exp(-.000000003844*q.z*q.z);
+      vec3 foliage=mix(color*1.24,vec3(.42,.52,.61),forestWeather.w*.75);
+      shade=mix(foliage,vec3(.66,.73,.80),fog);
+    }`,
+    fragmentShader: `
+    varying vec3 shade;
+    varying vec2 profile;
+    void main(){
+      float y=gl_PointCoord.y,x=abs(gl_PointCoord.x-.5);
+      float width=mix(.09+.94*pow(y,.72),sqrt(max(0.,1.-pow(abs(y*2.-1.),2.))),profile.y);
+      if(x>width*profile.x)discard;
+      gl_FragColor=vec4(shade*(1.20-.57*y+.14*gl_PointCoord.x),1.);
+      #include <colorspace_fragment>
+    }`,
+  });
+  const mesh = new T.Points(geo, mtl);
+  const screen = new T.Vector2();
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    pointScale.value =
+      renderer.getDrawingBufferSize(screen).y *
+      0.5 *
+      camera.projectionMatrix.elements[5];
+  };
+  mesh.name = "Distant forest";
+  mesh.frustumCulled = false;
+  return mesh;
 }

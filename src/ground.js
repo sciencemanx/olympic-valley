@@ -59,7 +59,7 @@ const landscape = /* glsl */ `
 varying vec3 terrainPoint, terrainNormal;
 uniform float relief;
 uniform vec4 terrainClimate;
-uniform sampler2D surfaceField, groundMap, baseMap, paving;
+uniform sampler2D surfaceField, groundMap, baseMap, paving, habitat;
 
 vec3 landscapeColor() {
   // Coordinates are local metres. The shared mask spans the full study area.
@@ -115,12 +115,32 @@ vec3 landscapeColor() {
   meadow *= 1.+.12*fine.b+.13*tuft.a;
   vec3 ground = mix(meadow,granite,stone);
   ground *= 1. + .22*cluster.r + .10*cluster.g + .18*tuft.r + .085*tuft.g + .11*fine.r + .065*fine.g;
-  vec2 siteUV = vec2((p.x+2000.)/4000., (1300.-p.z)/2500.);
-  // Avoid extending the settlement's outside texels over the ridges.
+  // The climate field runs north to south. Wet hollows favor sedges,
+  // convex shoulders expose broken granite. Yard edges are less uniform
+  // than a parcel fill and avoid imposing lawn on steep or shaded slopes.
+  vec4 site = texture2D(habitat, vec2(uv.x, 1. - uv.y));
+  float wet = smoothstep(.04, .87, site.b + .28*cluster.b + .15*tuft.g);
+  float crag = smoothstep(.15,.86,site.a + .45*breakup + .24*fine.r);
+  float openSky = (1.-.84*mask.g)*(1.-.48*mask.r);
+  float gentle = 1.-smoothstep(.08,.34,steep);
+  float yard = gentle * openSky * smoothstep(.06,.64,site.g+.28*tuft.r+.12*cluster.a);
+  float verge = smoothstep(.12,.93,site.r+.28*tuft.g);
+  vec3 reeds = mix(vec3(.084,.157,.061),vec3(.215,.316,.091),.48 + .34*tuft.b + .51*cluster.g);
+  reeds += vec3(.096,-.034,-.007)*autumn + vec3(.053,-.041,.022)*winter;
+  ground = mix(ground,reeds,wet*(.32+.46*gentle)*(.58+.42*openSky));
+  ground = mix(ground,mix(soil,grass*.86,lush),yard*.66);
+  ground = mix(ground,soil*vec3(.74,.67,.61),mask.g*(1.-wet)*(.5+.33*tuft.a));
+  float strata = sin((p.y*.94+ridge.g*14.+tuft.b*.31)*4.);
+  ground = mix(ground,granite*(.86+.24*cluster.a+.10*fine.g+.055*strata),
+               crag*(.4+.6*steep)*(1.-.57*mask.g));
+  vec3 shoulder = mix(soil,granite,.54+.26*tuft.b)*(.77+.21*fine.a);
+  ground = mix(ground,shoulder,verge*.82);
+  vec2 siteUV = vec2((p.x+5000.)/7600.,(4000.+p.z)/6750.);
   float hard = texture2D(paving,clamp(siteUV,0.,1.)).r;
   hard *= step(0.,min(siteUV.x,siteUV.y))*step(max(siteUV.x,siteUV.y),1.);
-  vec3 gravel = mix(vec3(.124,.12,.107),vec3(.245,.23,.202),.43+.55*tuft.r+.19*cluster.r);
-  ground = mix(ground,gravel,.94*smoothstep(.14,.82,hard));
+  vec3 asphalt = vec3(.122,.117,.111)*(.97+.21*cluster.a+.21*tuft.r+.15*fine.r);
+  float edge = smoothstep(.21,.59,hard+.056*fine.r);
+  ground=mix(ground,asphalt,edge);
   vec3 water = mix(vec3(.042,.153,.163),vec3(.09,.236,.215),.42+cluster.b+.35*tuft.r);
   float snow = terrainClimate.w;
   if(snow > .0001) {
@@ -156,7 +176,13 @@ export function groundClimate(material, season, snow) {
   );
 }
 
-export function terrainMaterial(image, groundMap, baseMap = image, paving) {
+export function terrainMaterial(
+  image,
+  groundMap,
+  baseMap = image,
+  paving,
+  habitat,
+) {
   field ??= surfaceField();
   const m = new T.MeshLambertMaterial({ map: image });
   groundClimate(m, "summer", 0);
@@ -167,6 +193,7 @@ export function terrainMaterial(image, groundMap, baseMap = image, paving) {
     shader.uniforms.relief = m.userData.uniform;
     shader.uniforms.surfaceField = { value: field };
     shader.uniforms.groundMap = { value: groundMap || blank };
+    shader.uniforms.habitat = { value: habitat || blank };
     shader.uniforms.paving = { value: paving || blank };
     shader.uniforms.baseMap = { value: baseMap };
     shader.vertexShader =

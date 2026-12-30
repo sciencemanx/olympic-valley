@@ -1,9 +1,16 @@
+import { shelter } from "./shelter.js";
+import { Group } from "three";
+import { finishMaterial } from "./weather.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { json } from "./world.js";
 
 // Keep each estimate visible until its local replacement is decoded.
 export async function lots(sites, models, camera, terrain, request) {
   const root = models.buildings;
+  const aprons = new Group();
+  models.driveways = aprons;
+  terrain.scene.add(aprons);
+  const drives = new WeakMap();
   const ranges = await json("ranges.json");
   const entries = [];
   const loader = new GLTFLoader();
@@ -25,7 +32,9 @@ export async function lots(sites, models, camera, terrain, request) {
     });
   }
   // The shared mesh has nonindexed contiguous triangle runs per candidate.
-  const base = root.children.slice();
+  models.authored = new Set(entries.map((e) => e.manifest.object));
+  models.ranges = ranges;
+  const base = [models.tops, models.sides];
   function mask() {
     base.forEach((obj, index) => {
       const g = obj.geometry;
@@ -46,7 +55,11 @@ export async function lots(sites, models, camera, terrain, request) {
   }
   function display(e, obj, lod) {
     if (e.current === obj) return;
-    if (e.current) e.current.visible = false;
+    if (e.current) {
+      e.current.visible = false;
+      if (drives.has(e.current)) drives.get(e.current).visible = false;
+    }
+    if (drives.has(obj)) drives.get(obj).visible = true;
     const first = !e.current;
     e.current = obj;
     obj.visible = true;
@@ -54,7 +67,6 @@ export async function lots(sites, models, camera, terrain, request) {
     document.body.dataset[e.s.id] = String(lod);
   }
   function update() {
-    if (!root.visible) return;
     for (const e of entries) {
       const p = camera.position,
         d = Math.hypot(p.x - e.x, p.y - e.z, p.z + e.y);
@@ -67,12 +79,30 @@ export async function lots(sites, models, camera, terrain, request) {
           .loadAsync(e.dir + l.file)
           .then(({ scene }) => {
             scene.visible = false;
+            const shade = lod < 2 ? shelter(scene) : null;
             scene.traverse((o) => {
               if (o.isMesh) {
+                const kind = /roof/i.test(o.name)
+                  ? "roof"
+                  : /driveway/i.test(o.name)
+                    ? "road"
+                    : "lot";
+                o.material = finishMaterial(
+                  o.material.clone(),
+                  kind,
+                  shade,
+                  o.name === "Joinery",
+                );
                 o.castShadow = true;
                 o.receiveShadow = true;
               }
             });
+            const drive = scene.getObjectByName("Driveway");
+            if (drive) {
+              drives.set(scene, drive);
+              drive.visible = false;
+              aprons.add(drive);
+            }
             root.add(scene);
             e.loaded.set(lod, scene);
             e.pending = false;

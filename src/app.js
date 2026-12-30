@@ -1,3 +1,5 @@
+import { joinery } from "./joinery.js";
+import { understory } from "./understory.js";
 import { framing } from "./framing.js";
 import { updateForest } from "./forest.js";
 import { entrance } from "./entrance.js";
@@ -7,6 +9,12 @@ import { streets } from "./streets.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
 import { Terrain, estimates, scan, json } from "./world.js";
+import {
+  climate,
+  weatherControls,
+  syncWeather,
+  finishMaterial,
+} from "./weather.js";
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 const canvas = $("#map"),
@@ -81,6 +89,8 @@ let w,
   queued = false,
   flight,
   updateLots,
+  updateTrim,
+  plants,
   windingMesh,
   pointMode = false,
   pointObject,
@@ -245,8 +255,13 @@ function detail() {
       );
       add(
         "p",
-        "Windows, siding and trim are illustrative. Association uses the footprint center.",
+        (r.openings?.some((o) => o.garage)
+          ? "Garage aligned to likely driveway. "
+          : "") +
+          "Doors, windows and finishes are illustrative. Association uses the footprint center.",
       );
+      if (r.openings?.length)
+        add("button", "Frontage", "link").onclick = () => viewFront(r);
       add("button", "Frame building", "link").onclick = () => {
         const [x, y] = r.xy;
         const shot = framing(r, models, roads, world, viewScale());
@@ -363,26 +378,17 @@ function detail() {
   }
   if (a.apn && !route && !pointMode) {
     const bar = add("div", "", "viewpoints");
-    for (const [label, angle, tilt, dist] of [
-      ["Front", a.camera[2], a.camera[1], a.camera[0]],
-      [
-        a.id === "painted" ? "Deck" : "Highway",
-        a.id === "painted" ? 155 : 73,
-        19,
-        43,
-      ],
-      ["Roof", 0, 73, 51],
+    for (const label of [
+      "Front",
+      a.id === "painted" ? "Deck" : "Highway",
+      "Roof",
     ]) {
       const button = document.createElement("button");
       button.textContent = label;
       button.onclick = () => {
-        const [e, n, z] = a.aim;
-        pose(
-          new V(e, z, -n),
-          dist * viewScale(),
-          angle * rad,
-          (90 - tilt) * rad,
-        );
+        const key = a.id + "-" + label.toLowerCase();
+        history.replaceState(null, "", "#" + key);
+        exteriorView(key);
       };
       bar.append(button);
     }
@@ -480,11 +486,78 @@ function detail() {
     }
   }
 }
+function viewFront(r, snap = false) {
+  const o = r.openings[0];
+  const same = r.openings.filter((q) => q.w === o.w);
+  const u = same.reduce((sum, q) => sum + q.u, 0) / same.length;
+  const [x, y] = o.w.point(u, 0);
+  const h = Math.min(5, Math.max(2.55, (r.peak - o.base) * 0.42));
+  const az = Math.atan2(-o.w.uz, o.w.ux);
+  let best = Infinity,
+    angle = az,
+    dist = 21;
+  const trunks = [];
+  const peaks = models.peaks;
+  for (let i = 0; state.trees && i < peaks.length; i += 5) {
+    const a = peaks[i] - x,
+      b = peaks[i + 2] + y;
+    if (a * a + b * b < 2600)
+      trunks.push([a, b, peaks[i + 1] + peaks[i + 3] - o.base, peaks[i + 4]]);
+  }
+  for (const delta of [-22, 22, -12, 12, 0, -34, 34]) {
+    const t = az + delta * rad;
+    for (const d of [21, 24, 18, 27]) {
+      let score =
+        Math.abs(Math.abs(delta) - 22) * 0.025 + Math.abs(d - 21) * 0.09;
+      for (const [a, b, high, radius] of trunks) {
+        const s = a * Math.sin(t) + b * Math.cos(t);
+        if (s <= 0 || s > d + radius || high < h + s * 0.2 - 1) continue;
+        const v = Math.abs(a * Math.cos(t) - b * Math.sin(t));
+        score +=
+          Math.max(0, radius + 5.5 * (1 - s / d) - v) * Math.min(s * 0.4, 2);
+      }
+      if (score < best) {
+        best = score;
+        angle = t;
+        dist = d;
+      }
+    }
+  }
+  aimHeight = o.base + h - world.grade(x, y);
+  pose(new V(x, o.base + h, -y), dist * viewScale(), angle, 78 * rad, snap);
+}
 function homesView(snap) {
   pose(new V(1500, 71, -820), 139, -22 * rad, 55 * rad, snap);
 }
+// Targets in local east, north, up. Fit daylight presets to the exterior
+// photo bearings, with enough space in the frame to include both corners.
+const exteriorViews = {
+  "painted-front": [1620.2, 1054.3, 79.6, 26, -45.7, 8.2],
+  "painted-deck": [1621.6, 1052.45, 78.65, 27.8, 133, 8.2],
+  "painted-roof": [1620, 1053.5, 79.7, 51, 0, 73],
+  "seven-front": [1821.3, 404.7, 64.19, 18.5, -26, 8.2],
+  "seven-highway": [1821, 407, 65.1, 43, 73, 19],
+  "seven-roof": [1821, 407, 65.1, 51, 0, 73],
+};
+function exteriorView(id, snap = false) {
+  const [e, n, z, dist, angle, tilt] = exteriorViews[id];
+  aimHeight = z - world.grade(e, n);
+  // On a narrow screen the camera backs up beyond the nearby fir.
+  // Look farther east to keep the opening between the trunks.
+  const heading = id === "painted-deck" && viewScale() > 1.1 ? 105 : angle;
+  pose(
+    new V(e, z, -n),
+    dist * viewScale(),
+    heading * rad,
+    (90 - tilt) * rad,
+    snap,
+  );
+}
 function choose(id, snap = false) {
-  const homes = id === "homes";
+  const shot = Object.hasOwn(exteriorViews, id) ? id : null;
+  if (shot) id = shot.split("-")[0];
+  const front = id === "frontage";
+  const homes = id === "homes" || front;
   const a = data.sites.find((s) => s.id === id) || data.sites[0];
   station = null;
   route = false;
@@ -506,10 +579,15 @@ function choose(id, snap = false) {
   );
   for (const el of $$("nav button,.pin"))
     el.classList.toggle("active", el.dataset.place === a.id);
-  history.replaceState(null, "", homes ? "#homes" : "#" + a.id);
+  history.replaceState(
+    null,
+    "",
+    front ? "#frontage" : homes ? "#homes" : "#" + (shot || a.id),
+  );
   if (w <= 700) collapse(true);
   $("aside").scrollTop = 0;
   detail();
+  if (shot) exteriorView(shot, snap);
   if (homes) {
     const input = $("#inspector input");
     input.value = Math.round(
@@ -518,6 +596,14 @@ function choose(id, snap = false) {
     input.oninput();
     station = null;
     homesView(snap);
+    if (front && models?.authored) {
+      const report = models.reports.find((r) => r.id === 9588309);
+      if (report?.openings?.length) {
+        selection = parcelData.find((p) => belongs(p, ...report.xy));
+        detail();
+        viewFront(report, snap);
+      }
+    }
   }
   request();
 }
@@ -617,7 +703,7 @@ function dialog(which) {
     );
     add(
       "p",
-      "The two address stops have modeled exteriors. Other buildings use fitted roof planes or simpler massing. Windows and finishes are illustrative. Select a parcel to see the evidence for its largest footprint. Open either address and choose View LiDAR for direct returns. The upper neighborhood has documented gated access.",
+      "The two address stops have modeled exteriors. Other buildings use fitted roof planes or simpler massing. Doors, windows, trim and finishes are illustrative. A garage requires nearby pavement extending toward the wall. Select a parcel to see the evidence for its largest footprint. Open either address and choose View LiDAR for direct returns. The upper neighborhood has documented gated access.",
     );
   } else {
     const item = panels[active.id];
@@ -705,6 +791,7 @@ function prepareUI() {
   for (const [mode, id] of ["photo", "relief", "landscape"].entries())
     $("#" + id).onclick = () => {
       world.setMode(mode);
+      syncWeather(world, models);
       for (const b of $$(".modes button")) {
         b.classList.toggle("on", b.id === id);
         b.setAttribute("aria-pressed", b.id === id);
@@ -1022,12 +1109,21 @@ function frame(t) {
   camera.updateMatrixWorld();
   if (models) {
     models.buildings.visible = state.buildings && !pointMode;
-    models.trees.visible = state.trees && !pointMode && r < 5400;
-    if (models.trees.visible) updateForest(models.trees, controls.target, r);
+    if (models.driveways)
+      models.driveways.visible = state.roads && !pointMode && world.mode !== 0;
+    models.trees.visible = state.trees && !pointMode;
+    if (models.trees.visible)
+      updateForest(models.trees, controls.target, r, camera.position);
   }
   if (windingMesh) windingMesh.visible = state.roads;
   if (roadMesh) roadMesh.visible = state.roads && world.mode !== 0;
   updateLots?.();
+  updateTrim?.(camera.position);
+  if (plants) {
+    plants.visible = models.trees.visible && world.mode === 2 && r < 440;
+    if (plants.visible)
+      plants.userData.update(camera.position, climate.season, climate.snow);
+  }
   sun.castShadow = r < 190 && !pointMode;
   if (sun.castShadow) {
     const extent = Math.round(Math.max(46, r * 0.86));
@@ -1122,15 +1218,23 @@ async function boot() {
   camera.position.set(0, 1100, 450);
   controls.update();
   prepareUI();
+  weatherControls(() => {
+    if (world.mode !== 2) $("#landscape").click();
+    syncWeather(world, models);
+    request();
+  });
+  syncWeather(world, models);
   ready = true;
   choose(location.hash.slice(1), true);
   $("#loading").hidden = true;
   await new Promise(requestAnimationFrame);
   performance.mark("terrain");
+  const refined = world.refine(controls.target);
   await Promise.all([
-    world.refine(controls.target),
-    estimates(scene).then((m) => {
+    refined,
+    estimates(scene, world, refined).then((m) => {
       models = m;
+      syncWeather(world, models);
       request();
     }),
     json("parcels.json").then((p) => {
@@ -1140,6 +1244,16 @@ async function boot() {
     }),
   ]);
   updateLots = await lots(data.sites, models, camera, world, request);
+  updateTrim = joinery(models, roads, world);
+  const openings = models.reports.flatMap((r) => r.openings ?? []);
+  document.body.dataset.entries = String(
+    openings.filter((o) => !o.garage).length,
+  );
+  document.body.dataset.garages = String(
+    openings.filter((o) => o.garage).length,
+  );
+  plants = understory(world, models, roads, data.water);
+  scene.add(plants);
   roadMesh = streets(
     world,
     roads.filter(
@@ -1147,6 +1261,12 @@ async function boot() {
     ),
   );
   windingMesh = winding(world, surveys, roads);
+  for (const mesh of [
+    roadMesh,
+    ...windingMesh.children.filter((o) => o.isMesh),
+  ])
+    finishMaterial(mesh.material, "road");
+  syncWeather(world, models);
   windingMesh.add(entrance(world));
   windingMesh.traverse((o) => {
     if (o.isMesh) o.receiveShadow = true;
@@ -1155,6 +1275,7 @@ async function boot() {
   scene.add(roadMesh);
   request();
   await new Promise(requestAnimationFrame);
+  if (location.hash === "#frontage") choose("frontage", true);
   performance.mark("survey");
   document.body.dataset.ready = "true";
 }

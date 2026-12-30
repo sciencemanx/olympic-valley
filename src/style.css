@@ -641,3 +641,73 @@ dialog a {
   display: inline-block;
   margin: 4px 0;
 }
+#weather,
+#conditions {
+  position: absolute;
+  right: 87px;
+  top: 29px;
+  background: var(--paper);
+  color: var(--green);
+  box-shadow: var(--shadow);
+  border-radius: 13px;
+}
+#weather {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 13px;
+  font-size: 13px;
+  text-transform: capitalize;
+}
+#weather svg:first-child {
+  color: #c47b21;
+}
+#weather.snowing svg:first-child {
+  color: #5288a3;
+}
+#conditions {
+  top: 78px;
+  padding: 16px;
+  width: min(288px, calc(100vw - 94px));
+  z-index: 2;
+}
+#conditions [aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+#conditions input {
+  width: 100%;
+  accent-color: var(--green);
+  margin: 7px 0 0;
+}
+#conditions label {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 550;
+  margin-top: 16px;
+  font-size: 13px;
+}
+#conditions p {
+  text-align: center;
+  font-size: 11px;
+  color: #65786b;
+  margin-top: 5px;
+}
+@media (max-width: 700px) {
+  #weather {
+    right: 16px;
+    top: 335px;
+    width: 42px;
+    height: 42px;
+    justify-content: center;
+    padding: 0;
+  }
+  #weather span,
+  #weather svg:last-child {
+    display: none;
+  }
+  #conditions {
+    right: 71px;
+    top: min(311px, calc(100dvh - 293px));
+  }
+}

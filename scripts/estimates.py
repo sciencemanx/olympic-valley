@@ -1,14 +1,15 @@
 """Viewer context only. Estimate continuous upper surfaces and canopy peaks, not finished lots."""
 
 import json
+
 import numpy as np
+import rasterio.features
+import shapely as sh
+from cloud import H, W, X, Y
+from geo import CACHE, OUT, RAW, E, N, features, grade, rings, write
+from rasterio.transform import from_origin
 from scipy import ndimage as ndi
 from scipy.spatial import Delaunay
-import shapely as sh
-import rasterio.features
-from rasterio.transform import from_origin
-from geo import features, grade, rings, E, N, CACHE, OUT, write
-from cloud import X, Y, W, H
 
 
 def mass(p, lower, key):
@@ -60,15 +61,15 @@ def mass(p, lower, key):
     tri = tri[sh.contains_xy(p, *centers.T)]
     if not len(tri):
         return
-    info = dict(
-        id=key,
-        area=round(p.area, 1),
-        coverage=round(float(good.sum() / mask.sum()), 3),
-        support=int(good.sum()),
-        p10_p50_p90_m=[
+    info = {
+        "id": key,
+        "area": round(p.area, 1),
+        "coverage": round(float(good.sum() / mask.sum()), 3),
+        "support": int(good.sum()),
+        "p10_p50_p90_m": [
             round(float(v), 2) for v in np.percentile(dh[good], [10, 50, 90])
         ],
-    )
+    }
     roof = np.c_[pts[:, 0] - E, h, N - pts[:, 1]]
     bottom = roof[: len(border)].copy()
     bottom[:, 1] = grade(*border.T) - 2.5
@@ -105,6 +106,19 @@ def publish():
     assert any(r["id"] == 10116709 for r in info)
     for name, group in [("tops", roofs), ("sides", walls)]:
         np.concatenate(group).astype("<f4").tofile(OUT / (name + ".bin"))
+    # Project the orthophoto onto estimate roof vertices. Blend toward the
+    # interior median to soften tree shadows and one-pixel overhang errors.
+    with rasterio.open(next(RAW.glob("m_*55_nw_*.tif"))) as src:
+        crop = rasterio.windows.Window(1300, 6950, 7100, 4550)
+        image = src.read([1, 2, 3], window=crop).transpose(1, 2, 0)
+        transform = src.window_transform(crop)
+    colors = []
+    for group in roofs:
+        col, row = (~transform) * (group[:, 0] + E, N - group[:, 2])
+        c = image[row.astype(int), col.astype(int)].astype(float) / 255
+        c = c * 0.7 + np.median(c, axis=0) * 0.3
+        colors.append(np.clip(c**2.2 * 255, 7, 244))
+    np.concatenate(colors).astype("uint8").tofile(OUT / "roof-colors.bin")
     stats.update(
         buildings=len(info),
         footprints=len(polygons),

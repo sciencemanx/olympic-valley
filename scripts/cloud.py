@@ -1,11 +1,12 @@
 """Rasterize the public point packets once. Keep direct returns for the site inspector."""
 
-from pathlib import Path
-import numpy as np
 import json
-from pyproj import Transformer
+from pathlib import Path
+
 import laspy
-from geo import RAW, CACHE, OUT, Z, E, N, grade
+import numpy as np
+from geo import CACHE, OUT, RAW, E, N, Z, grade
+from pyproj import Transformer
 
 # Half-metre cells in the settlement crop. Unclassified is not a building label.
 X, Y = 738000, 4344200
@@ -52,14 +53,14 @@ def prepare():
                 parts[site].append(datum[(dz >= -0.5) & (dz <= 65)])
         if i % 200 == 0:
             print("Reduced", i, "of", len(nodes), flush=True)
-    stats = dict(
-        nodes=len(nodes),
-        returns=sum(nodes.values()),
-        cropped=count,
-        groundSamples=len(check),
-        groundMedian=round(float(np.median(check)), 3),
-        groundAbs95=round(float(np.percentile(np.abs(check), 95)), 3),
-    )
+    stats = {
+        "nodes": len(nodes),
+        "returns": sum(nodes.values()),
+        "cropped": count,
+        "groundSamples": len(check),
+        "groundMedian": round(float(np.median(check)), 3),
+        "groundAbs95": round(float(np.percentile(np.abs(check), 95)), 3),
+    }
     for key, packets in parts.items():
         pts = np.concatenate(packets)
         stats[key] = len(pts)

@@ -1,9 +1,9 @@
-from PIL import Image
 import numpy as np
 import rasterio
 import rasterio.merge
+from geo import FRAME, OUT, RAW, B, L, R, T, Z, grade, ground, write
+from PIL import Image
 from rasterio.enums import Resampling
-from geo import FRAME, RAW, OUT, Z, L, B, R, T, grade, ground, write
 
 
 def imagery(ds, box, pixels, file):
@@ -71,14 +71,16 @@ def publish():
         d.close()
     write(
         "terrain.json",
-        dict(
-            frame=FRAME,
-            cols=cols,
-            rows=rows,
-            n=n,
-            tiles=tiles,
-            range=[float(np.round(v + Z, 1)) for v in [ground().min(), ground().max()]],
-        ),
+        {
+            "frame": FRAME,
+            "cols": cols,
+            "rows": rows,
+            "n": n,
+            "tiles": tiles,
+            "range": [
+                float(np.round(v + Z, 1)) for v in [ground().min(), ground().max()]
+            ],
+        },
     )
     print("Built terrain", len(tiles), "detail patches", flush=True)
 

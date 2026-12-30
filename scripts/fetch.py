@@ -1,9 +1,14 @@
 """Restore pinned public rasters, point clouds and Placer GIS layers."""
 
-import json, hashlib, time, sys
-from pathlib import Path
+import hashlib
+import json
+import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
-import requests, threading
+from pathlib import Path
+
+import requests
 from ept import URL
 
 clients = threading.local()
@@ -71,17 +76,17 @@ def download(name):
                 u = f"{base}{service}/FeatureServer/{idx}/query"
                 if service == "MSBFP2":
                     u = "https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/MSBFP2/FeatureServer/0/query"
-                params = dict(
-                    f="json",
-                    geometry="732000,4340250,742500,4347000",
-                    geometryType="esriGeometryEnvelope",
-                    inSR=26910,
-                    outSR=26910,
-                    geometryPrecision=3,
-                    outFields=fields,
-                    orderByFields=fields.split(",")[0],
-                    resultRecordCount=1500,
-                )
+                params = {
+                    "f": "json",
+                    "geometry": "732000,4340250,742500,4347000",
+                    "geometryType": "esriGeometryEnvelope",
+                    "inSR": 26910,
+                    "outSR": 26910,
+                    "geometryPrecision": 3,
+                    "outFields": fields,
+                    "orderByFields": fields.split(",")[0],
+                    "resultRecordCount": 1500,
+                }
                 data = []
                 while True:
                     r = requests.get(
@@ -100,7 +105,7 @@ def download(name):
                 )
                 tmp.write_text(
                     json.dumps(
-                        dict(service=u, query=params, features=data),
+                        {"service": u, "query": params, "features": data},
                         sort_keys=True,
                         separators=(",", ":"),
                     )

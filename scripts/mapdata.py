@@ -1,11 +1,12 @@
 """Publish the county base survey separately from authored streets and lots."""
 
 import json
-from pathlib import Path
-import shapely as sh
-from pyproj import Transformer
-from geo import features, grade, bounds, rings, local, write, Z
 from collections import defaultdict
+from pathlib import Path
+
+import shapely as sh
+from geo import Z, bounds, features, grade, local, rings, write
+from pyproj import Transformer
 
 
 def publish():
@@ -45,12 +46,12 @@ def publish():
             if p.geom_type != "Polygon" or p.area < 0.1:
                 continue
             parcels.append(
-                dict(
-                    id=apn,
-                    name=label.title(),
-                    area=round(p.area),
-                    rings=[local(r.coords) for r in [p.exterior, *p.interiors]],
-                )
+                {
+                    "id": apn,
+                    "name": label.title(),
+                    "area": round(p.area),
+                    "rings": [local(r.coords) for r in [p.exterior, *p.interiors]],
+                }
             )
     write("parcels.json", sorted(parcels, key=lambda p: p["area"]))
     maintained = {f["attributes"]["join_id"] for f in features("maintenance")}
@@ -67,12 +68,12 @@ def publish():
                     continue
                 lines[name].append(line)
                 roads.append(
-                    dict(
-                        id=rid,
-                        name=name,
-                        county=rid in maintained,
-                        xy=local(line.coords),
-                    )
+                    {
+                        "id": rid,
+                        "name": name,
+                        "county": rid in maintained,
+                        "xy": local(line.coords),
+                    }
                 )
     for f in features("water"):
         a = f["attributes"]
@@ -82,7 +83,7 @@ def publish():
         for path in f["geometry"]["paths"]:
             for line in sh.get_parts(sh.LineString(path).intersection(bounds)):
                 if line.length > 0:
-                    water.append(dict(name=name, xy=local(line.coords)))
+                    water.append({"name": name, "xy": local(line.coords)})
     merged = {n: sh.line_merge(sh.union_all(p)) for n, p in lines.items()}
     main = "OLYMPIC VALLEY RD"
     wind = "WINDING CREEK RD"
@@ -114,15 +115,15 @@ def publish():
     for n in sorted(network):
         line = merged[n]
         summary.append(
-            dict(
-                name=n,
-                length_m=round(line.length, 2),
-                direct=n != wind and merged[wind].intersects(line),
-                joins=[r["id"] for r in roads if r["name"] == n],
-                maintenanceMatches=[
+            {
+                "name": n,
+                "length_m": round(line.length, 2),
+                "direct": n != wind and merged[wind].intersects(line),
+                "joins": [r["id"] for r in roads if r["name"] == n],
+                "maintenanceMatches": [
                     r["id"] for r in roads if r["name"] == n and r["county"]
                 ],
-            )
+            }
         )
         print(n, summary[-1]["maintenanceMatches"])
     write("network.json", summary)
@@ -130,11 +131,11 @@ def publish():
     for n, g in merged.items():
         if g.length > 35:
             labels.append(
-                dict(
-                    name=n,
-                    xy=local(g.interpolate(0.5, normalized=True).coords)[0],
-                    length=round(g.length),
-                )
+                {
+                    "name": n,
+                    "xy": local(g.interpolate(0.5, normalized=True).coords)[0],
+                    "length": round(g.length),
+                }
             )
     transform = Transformer.from_crs(26910, 4326, always_xy=True)
     for s in sites:
@@ -148,14 +149,14 @@ def publish():
             s["center"] = local(s["center"])
     write(
         "map.json",
-        dict(
-            sites=sites,
-            roads=roads,
-            water=water,
-            labels=labels,
-            parcelCount=len(set(p["id"] for p in parcels)),
-            network=sorted(network),
-        ),
+        {
+            "sites": sites,
+            "roads": roads,
+            "water": water,
+            "labels": labels,
+            "parcelCount": len({p["id"] for p in parcels}),
+            "network": sorted(network),
+        },
     )
     print(len(parcels), "parts", len(roads), "roads")
 

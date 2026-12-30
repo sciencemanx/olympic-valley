@@ -1,0 +1,85 @@
+{
+  "lot": {
+    "096-630-017-000": {
+      "site": "painted",
+      "object": 10116709,
+      "drive": [
+        [
+          1606.5,
+          1031.4
+        ],
+        [
+          1606,
+          1037
+        ],
+        [
+          1605,
+          1043
+        ],
+        [
+          1605,
+          1048.7
+        ],
+        [
+          1607.1,
+          1053.3
+        ],
+        [
+          1610.8,
+          1057
+        ]
+      ],
+      "basis": "Approximate driveway axis traced from USDA NAIP 2024, ending at the west apron. Door location unknown."
+    },
+    "096-230-036-000": {
+      "site": "seven",
+      "object": 16665434,
+      "drive": [
+        [
+          1858,
+          387
+        ],
+        [
+          1842,
+          386
+        ],
+        [
+          1831,
+          386
+        ],
+        [
+          1820,
+          390
+        ],
+        [
+          1820,
+          394
+        ]
+      ],
+      "basis": "Illustrative approach to the parking area from the west edge of SR 89. Check local traffic movements separately."
+    }
+  },
+  "street": {
+    "winding": {
+      "name": "WINDING CREEK RD",
+      "start": [
+        820.9,
+        470.4
+      ]
+    },
+    "olympic": {
+      "name": "OLYMPIC VALLEY RD",
+      "start": [
+        1823.897,
+        241.992
+      ]
+    },
+    "court": {
+      "name": "PAINTED ROCK CT",
+      "start": [
+        1601.055,
+        1024.396
+      ]
+    }
+  }
+}

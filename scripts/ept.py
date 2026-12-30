@@ -1,10 +1,11 @@
 """Select 3DEP Entwine nodes across the settlement, denser around Winding Creek."""
 
 import json
-from pyproj import Transformer
-from shapely import box
+
 import requests
+from pyproj import Transformer
 from requests.adapters import HTTPAdapter
+from shapely import box
 
 URL = "https://usgs-lidar-public.s3.amazonaws.com/CA_SierraNevada_5_2022/"
 # min east, min north, max east, max north, deepest level
@@ -27,7 +28,7 @@ def select():
     crs = Transformer.from_crs(26910, 3857, always_xy=True)
     clips = [(box(*crs.transform_bounds(*xy)), depth) for *xy, depth in areas]
     assert all(r.area < 8e6 for r, _ in clips)
-    x, y, z, X, Y, Z = get("ept.json")["bounds"]
+    x, y, z, X, _Y, _Z = get("ept.json")["bounds"]
 
     def walk(root):
         for key, count in sorted(get(f"ept-hierarchy/{root}.json").items()):

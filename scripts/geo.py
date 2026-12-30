@@ -1,8 +1,9 @@
 """The shared local metric frame. Arrays run north to south."""
 
-from pathlib import Path
-from functools import lru_cache
 import json
+from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
 import rasterio
 import rasterio.merge

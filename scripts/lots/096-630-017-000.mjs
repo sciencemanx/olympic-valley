@@ -266,6 +266,9 @@ export function build({ grade, lod }) {
     ],
     79.98,
   );
+  // The south plane meets the west pitch at the same elevation. Lap
+  // only 4 cm under it so the rake cannot project through the balcony wall.
+  const valleyEnd = (z) => (3.38 * (z - 84.66)) / (84.66 - 81.75) + 0.04;
   span(
     "y",
     -5.04,
@@ -273,8 +276,7 @@ export function build({ grade, lod }) {
     -4.65,
     -1.32,
     [
-      // Clip the westernmost edge clear of the side balcony door.
-      [-7.34, 82.23, -1.2],
+      [-7.34, 82.23, valleyEnd(82.23)],
       [-4.14, 84.69],
       [-2.13, 83.14],
       [0.56, 83.14],

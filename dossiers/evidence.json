@@ -71,7 +71,8 @@
     "facts": [
       "The county address point lies 4.5 m inside the parcel. Its position is west of the mapped roof. The curved driveway comes up the west side of the house from the court.",
       "The first two listing photos show the southwest porch and west garage, then the downhill deck and projecting wing. Two marked aerials corroborate the driveway, roof and lot position. The 21-image gallery accompanies a listing history including Tahoe Sierra MLS 20210679, 20201472 and 20160394.",
-      "Google returned no imagery at three points on the court. Apple Look Around snapped to River Road near Bridge 3 and showed woods. Neither view supplied house details."
+      "Google returned no imagery at three points on the court. Apple Look Around snapped to River Road near Bridge 3 and showed woods. Neither view supplied house details.",
+      "The garage approach and west stairs follow the aerial and LiDAR. Listing angles informed the front porch, gables, rear glazing, chimney and decks. The rear deck corner and concealed foundation remain approximate."
     ],
     "sources": [
       [
@@ -97,6 +98,18 @@
       [
         "County permit archive, page 2",
         "https://www.placer.ca.gov/ArchiveCenter/ViewFile/Item/800#page=2"
+      ],
+      [
+        "Southwest listing view",
+        "https://www.trulia.com/pictures/thumbs_5/zillowstatic/fp/04cbe1fa981b3ac43e9eb91689d661ec-full.webp"
+      ],
+      [
+        "Downhill listing view",
+        "https://www.trulia.com/pictures/thumbs_5/zillowstatic/fp/1f1f53e1850dbb6e55ebe867fc67a0c7-full.webp"
+      ],
+      [
+        "World Imagery · external satellite comparison",
+        "https://www.arcgis.com/apps/mapviewer/index.html?center=-120.20151,39.21217&level=19&basemap=satellite"
       ]
     ],
     "views": [
@@ -123,7 +136,8 @@
   "seven": {
     "facts": [
       "The official locator confirms store 23009 at this address. The county address point is on the paved area south of the northern roof. It is about 152 m north of the highway junction.",
-      "The south-facing sign band, east wall sign, low hipped roof and detached sign are visible from River Road. The second April 2025 panorama separates this building from the structures to the southwest."
+      "The south-facing sign band, east wall sign, low hipped roof and detached sign are visible from River Road. The second April 2025 panorama separates this building from the structures to the southwest.",
+      "Two exterior photographs constrained the storefront glass, doors, logo, raised walk and stalls. The red kiosk differs between views. Its location and the visible goods are illustrative. The detached sign is unplaced."
     ],
     "sources": [
       [
@@ -183,7 +197,8 @@
   "entrance": {
     "facts": [
       "The orthophoto shows a broad approach from the west, painted dividers and flared turns. The store drive and the highway junction are separate.",
-      "River Road is also marked State Highway 89 on assessor page 96-23."
+      "River Road is also marked State Highway 89 on assessor page 96-23.",
+      "The tower frames follow LiDAR and the panels follow the October 2022 road panorama. An undated Apple view suggests another plaque arrangement on the north tower. Small emblems and pole positions are estimates."
     ],
     "sources": [
       [
@@ -197,6 +212,14 @@
       [
         "Apple Maps",
         "https://maps.apple.com/?ll=39.204807,-120.199444&q=Olympic%20Valley%20Road%20at%20River%20Road"
+      ],
+      [
+        "North tower · October 2022",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=333&pitch=9&fov=38"
+      ],
+      [
+        "South tower · October 2022",
+        "https://www.google.com/maps/@?api=1&map_action=pano&pano=GXQuevR5uzW6FZijzliD_Q&heading=233&pitch=9&fov=38"
       ]
     ],
     "views": [
@@ -250,7 +273,8 @@
     "facts": [
       "The terrain spans roughly 1,826 to 2,746 m above sea level. The valley floor has finer terrain tiles than the high ridges.",
       "The water layer traces Washeshu Creek and the Truckee River from older USGS mapping. It may differ from the current channel.",
-      "The survey used 2,551 USGS point packets. An additional 907 of those target mapped buildings. Of the 1,174 source outlines, 29 fall outside the frame and one intersects it by less than half a square metre. Some real buildings are missing from the source."
+      "The survey used 3,758 USGS packets, including 907 to improve roof coverage and 1,207 more to extend canopy coverage. Of the 1,174 source outlines, 29 fall outside the frame and one intersects it by less than half a square metre. Some real buildings are missing from the source.",
+      "Every 25 m cell contains returns. The 214,299 peaks are tree candidates. Species, local ground cover, seasons and snow are illustrative."
     ],
     "sources": [
       [
@@ -264,6 +288,22 @@
     ]
   },
   "activity": [
+    {
+      "title": "13   ·   Photo review",
+      "text": "Refit the garage stair, porch, rear decks and gables at 155. Compared the 7-Eleven frontage with two exterior photographs. The towers follow the October 2022 road camera."
+    },
+    {
+      "title": "12   ·   Driveways and entrances",
+      "text": "Added eaves, trim and estimated front doors. 277 garage suggestions have road-connected paving support. The house on Painted Rock has its own measured approach."
+    },
+    {
+      "title": "11   ·   Seasons",
+      "text": "Change the season or snow cover in Landscape. Nearby grasses, shrubs, stone and downed trees depend on grade, stream beds and local cover."
+    },
+    {
+      "title": "10   ·   Ridge survey",
+      "text": "Extended the LiDAR sample to the entire terrain. The coarser ridge scan supplements the close neighborhood survey. Canopy peaks can miss or split trees."
+    },
     {
       "title": "09   ·   Building shapes",
       "text": "Checked 1,174 mapped outlines. The viewer draws 835 fitted forms, 283 masses at the median measured height and 26 outline-only estimates. Two detailed models replace their context shells. Select a parcel for its fit information."

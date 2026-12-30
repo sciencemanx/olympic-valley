@@ -1,0 +1,69 @@
+{
+  "checked": "2026-12-30",
+  "bbox4326": [
+    -120.212,
+    39.207,
+    -120.198,
+    39.215
+  ],
+  "sources": "docs/sources.md",
+  "naipGsdMetres": {
+    "ca_m_3912055_nw_10_060_20240812": 0.6,
+    "ca_m_3912055_nw_10_060_20220722": 0.6,
+    "ca_m_3912055_nw_10_060_20200724": 0.6,
+    "ca_m_3912055_nw_10_060_20180916_20190210": 0.6,
+    "ca_m_3912055_nw_10_.6_20160712_20161004": 0.6,
+    "ca_m_3912055_nw_10_1_20140725_20141007": 1.0,
+    "ca_m_3912055_nw_10_1_20120706_20120904": 1.0
+  },
+  "usgsHroCount": 0,
+  "trpa2018": {
+    "endpoint": "https://maps.trpa.org/server/rest/services/2018_Imagery/MapServer/export",
+    "bboxSR": 26910,
+    "imageSR": 26910,
+    "centersTransparent": [
+      [
+        741620,
+        4344053
+      ],
+      [
+        741513,
+        4343853
+      ],
+      [
+        742032,
+        4343142
+      ]
+    ],
+    "controlWithImage": [
+      746500,
+      4337000
+    ],
+    "windowMetres": 180,
+    "pixels": 600,
+    "format": "png32",
+    "transparent": true
+  },
+  "worldImagery": {
+    "point4326": [
+      -120.201513,
+      39.212172
+    ],
+    "attributes": {
+      "OBJECTID": 537671,
+      "SRC_DATE": 20251021,
+      "SRC_RES": 0.5,
+      "SRC_ACC": 8.47,
+      "SRC_DESC": "WV02",
+      "NICE_NAME": "Vivid",
+      "NICE_DESC": "Vantor",
+      "SRC_DATE2": 1761004800000,
+      "MinMapLevel": 12,
+      "MaxMapLevel": 19,
+      "DrawOrder": 80,
+      "BlockName": "DYNAMIC_ESRI_50_US17_25Q4",
+      "ReleaseName": "Raster Basemaps 2026.R02"
+    },
+    "usage": "metadata and external comparison only"
+  }
+}

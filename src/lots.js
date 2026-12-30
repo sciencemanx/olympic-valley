@@ -97,7 +97,7 @@ export async function lots(sites, models, camera, terrain, request) {
                 const kind = /roof/i.test(o.name)
                   ? "roof"
                   : /driveway/i.test(o.name)
-                    ? "road"
+                    ? "apron"
                     : "lot";
                 o.material = finishMaterial(
                   o.material.clone(),

@@ -128,6 +128,7 @@ function surface(name, survey, terrain, map) {
     rgb = [],
     uv = [],
     indices = [],
+    offset = [],
     rows = limits[name],
     cols = 18;
   const color = new T.Color();
@@ -146,6 +147,7 @@ function surface(name, survey, terrain, map) {
       // A small draw offset leaves the measured DEM and drive profiles untouched.
       const up = terrain.grade(x, y) + (name === "court" ? 0.093 : 0.072);
       xyz.push(x, up, -y);
+      offset.push(r);
       uv.push((x - 1400) / 5, (y - 800) / 5);
       color.set(edge === 0 ? 0x998e74 : edge === 1 ? 0x797773 : 0x6a6966);
       const track = (1 + Math.cos(((r - 0.8) * Math.PI) / 0.94)) * 0.023;
@@ -176,6 +178,7 @@ function surface(name, survey, terrain, map) {
     ["position", xyz, 3],
     ["color", rgb, 3],
     ["uv", uv, 2],
+    ["crossRoad", offset, 1],
   ])
     g.setAttribute(key, new T.Float32BufferAttribute(arr, size));
   g.computeVertexNormals();

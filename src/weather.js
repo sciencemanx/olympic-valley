@@ -160,6 +160,7 @@ export function weatherControls(apply) {
 // Inputs use the published metric frame. Direct GLB geometry is already
 // transformed to that frame during publishing. Surface snow is illustrative.
 export function finishMaterial(mat, kind, shade = null, glazing = false) {
+  const paved = kind === "road" || kind === "apron";
   const original = mat.onBeforeCompile.bind(mat);
   const key = mat.customProgramCacheKey();
   mat.customProgramCacheKey = () =>
@@ -175,14 +176,18 @@ export function finishMaterial(mat, kind, shade = null, glazing = false) {
       s.uniforms.ovFrame = { value: shade.frame };
     }
     s.vertexShader =
+      (kind === "road"
+        ? "attribute float crossRoad;varying float ovLane;\n"
+        : "") +
       "uniform float ovSlush,ovNew; varying vec3 ovPoint; varying vec2 ovFace;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `
       #include <begin_vertex>
       ovPoint=position;
+      ${kind === "road" ? "ovLane=crossRoad;" : ""}
       ${
-        kind === "road"
+        paved
           ? `
       // Paved surfaces sit a few cm above the DEM. Lift the skin with
       // compacted residue and fresh powder so both meet the bank.
@@ -195,6 +200,7 @@ export function finishMaterial(mat, kind, shade = null, glazing = false) {
     s.fragmentShader =
       `
       uniform float ovPack,ovUnplowed,ovSlush,ovNew;
+      ${kind === "road" ? "varying float ovLane;" : ""}
       varying vec3 ovPoint; varying vec2 ovFace;
       ${
         shade
@@ -263,15 +269,32 @@ export function finishMaterial(mat, kind, shade = null, glazing = false) {
           float m=driftAt(xy*.51)*.20+driftAt(xy*2.9)*.07+driftAt(xy*.117)*.19-.23;
           float rate=ovPack+m-.33*(1.-ovFace.x)-.091*ovFace.y;
           ${
-            kind === "road"
+            paved
               ? `
           // A wet scrape reads darker than the new powder falling over it.
           float churn=driftAt(xy*vec2(9.2,2.4))-.5;
-          float compact=ovSlush*(.87+1.3*m+.27*churn);
-          float crust=smoothstep(.002,.085,compact);
+          // Traffic compresses the residue from the last pass. Fresh
+          // accumulation progressively buries the tracks. Their trajectories
+          // are illustrative, following strip offsets and the garage curve.
+          ${
+            kind === "road"
+              ? `
+          float path=abs(ovLane+.16*sin(.115*(xy.x+xy.y)))-1.58;
+          float lane=1.;`
+              : `
+          float n=-xy.y;
+          float bend=length(vec2(min(xy.x-1613.,0.),max(n-1045.,0.)))-7.;
+          float path=mix(xy.x-1606.1-.11*(1044.-n),-bend,smoothstep(1043.,1046.,n));
+          float lane=smoothstep(1032.,1035.,n)*(1.-smoothstep(1611.7,1613.8,xy.x));`
+          }
+          float tire=abs(abs(path+.16*m+.05*churn)-.805);
+          float pressed=lane*(1.-smoothstep(.072,.24,tire))*(1.-smoothstep(.01,.10,ovNew));
+          float compact=ovSlush*(.93+1.12*m+.18*churn)*(1.-.68*pressed);
+          float crust=smoothstep(.001,.066,compact);
           vec3 ice=mix(vec3(.29,.345,.391),vec3(.56,.64,.73),smoothstep(.04,.22,compact));
           diffuseColor.rgb=mix(diffuseColor.rgb*.83,ice,crust);
-          float cover=mix(smoothstep(.0,.056,ovNew*(.95+m)),smoothstep(.035,.33,rate),ovUnplowed);`
+          diffuseColor.rgb*=1.-.225*pressed*smoothstep(.002,.027,ovSlush);
+          float cover=mix(smoothstep(.0,.07,ovNew*(.95+m))*(1.-.27*pressed),smoothstep(.035,.33,rate),ovUnplowed);`
               : `
           float cover=smoothstep(.08,.52,rate)*smoothstep(.0,.16,ovPack);`
           }

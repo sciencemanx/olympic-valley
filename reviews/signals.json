@@ -1,0 +1,15 @@
+{
+  "id":"signals",
+  "approved":true,
+  "stage":"Approved for four masts with fixed October 2022 indications",
+  "date":"2026-12-30",
+  "researcher":"entrance_survey",
+  "builder":"entrance_build",
+  "reviewer":"lead",
+  "researchCommit":"7f8c3b0f511dda58a0c3b39ca1c0b87a2e6f777c",
+  "inputs":{
+    "md":"8278bf8cf35b80911a34c5155db0fdab81c5dacfe00765b6dc647e2b49706e50",
+    "json":"e3b67bc3ea9c6be3ebf442aee4cf0fc028ec908a691cb438a3f9c3398d00d9eb"
+  },
+  "review":"I checked Street View GXQuevR5uzW6FZijzliD_Q, October 2022, at headings 91, 226 and 337 with pitch 12. Four lamp arms, seven overhead and eight low heads agree. I separately clipped raw 3DEP returns E1775–1860 N200–280. Excluding class 18 and limiting height to 1.3–12.5 m above DEM, the NW, SW, NE and SE shafts have 9, 18, 21 and 12 returns within 0.5 m. The four arms have 27, 39, 93 and 39 returns within 0.55 m laterally in local Z 68–72.5 and between 0.5 m from the shaft and 0.45 m beyond the estimated tip. NE and SE tip checks used N254.35 and E1839.10. Fit fixed lamps, the observed arrow and circular faces, supports and approximate pads. Preserve the provisional SE side head and obscured sign details. No cycle, public access or allowed turn inferred."
+}

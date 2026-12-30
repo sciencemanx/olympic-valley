@@ -1,6 +1,6 @@
 # Olympic Valley · Placer County, California
 
-[Open the local viewer](http://127.0.0.1:8878/) with the preview server running. Start at Winding Creek, then choose **Court** to see how the first house connects to the street. Each of the six stops has an **Evidence** panel. **Survey log** records the milestones of this build.
+[Open the local viewer](http://127.0.0.1:8878/) with the preview server running. Start with [Homes along Winding Creek](http://127.0.0.1:8878/#homes). Select a parcel for the largest candidate footprint and choose **Frame building**. The **Court** view shows the first authored house. **Landscape** is the default. Switch to **Aerial** for dated source photography or **Relief** for contours. Each of the six stops has an **Evidence** panel. **Survey log** records the milestones of this build.
 
 | Key | Place | Current coverage | Next check |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ npm run preview
 
 The server binds only to 127.0.0.1 on 8878 and serves only `dist/`. The renderer uses local assets. Source links open external sites on request. In a second shell run `npm test` to exercise the live viewer in headless Chrome. Checks include terrain seams, parcel and road joins, research hashes, GLB integrity and all four detail levels per lot, evidence panels, alternate views, point overlays, profiles, parcel picking and mobile layout. Screenshots go to `work/qa/`.
 
-Fetch validates 1,658 local inputs against [SHA-256 receipts](surveys/sha256.json), restoring missing files over the network. Raw files take about 2.9 GB and the derived arrays about 305 MB. Pinned services can change or retire data. Review the [source register](docs/sources.md) before refreshing any receipt. To check the separate public permit snapshot run `uv run scripts/permits.py`. It compares public searches by APN and address to [the saved index](surveys/permit-index.json) and writes the comparison under `work/`. The building index can have gaps and legacy dates.
+Fetch validates 2,565 local inputs against [SHA-256 receipts](surveys/sha256.json), restoring missing files over the network. Raw files take about 3.2 GB and the derived arrays about 368 MB. Pinned services can change or retire data. Review the [source register](docs/sources.md) before refreshing any receipt. To check the separate public permit snapshot run `uv run scripts/permits.py`. It compares public searches by APN and address to [the saved index](surveys/permit-index.json) and writes the comparison under `work/`. The building index can have gaps and legacy dates.
 
 ### Partial builds
 
@@ -44,16 +44,16 @@ npm run publish:lot -- 096-630-017-000
 npm run publish:lot -- 096-230-036-000
 ```
 
-Build stages are `terrain`, `map`, `cloud`, `estimates`, `sites`, `ui` and `lots`, in that order. Update the map stage for changed queue data and UI for changed survey text. The street commands replace one reviewed module at a time. Winding includes the court. The survey commands replace only a selected profile or lot packet. Each lot publisher validates the review, builds four GLBs, loads them back, checks their bounds and replaces its manifest last. Refresh the browser after publication.
+Build stages are `terrain`, `map`, `cloud`, `samples`, `estimates`, `cover`, `paving`, `sites`, `ui` and `lots`, in that order. Update the map stage for changed queue data and UI for changed survey text. The street commands replace one reviewed module at a time. Winding includes the court. The survey commands replace only a selected profile or lot packet. Each lot publisher validates the review, builds four GLBs, loads them back, checks their bounds and replaces its manifest last. Refresh the browser after publication.
 
 ## Geometry and evidence
 
 [Frame](surveys/frame.json) uses NAD83 / UTM 10N, EPSG 26910, with origin E 740000, N 4343000, NAVD88 1800 m. Subtract the origin and store east, north and up. The renderer uses east, up and negative north. Grid north is the map reference. Terrain begins at 12.5 m spacing, then 24 higher resolution patches load with 1.25–6.25 m spacing and matched perimeter samples.
 
-[Measurements](surveys/measurements.json) cover 69,256,527 input returns across the selected point packets. The viewer has 659 initial building estimates, two replaced by authored models when decoded, and 36,332 candidate canopy peaks. The 2,891 distinct parcel identifiers and 168 road paths include adjacent land. Context coverage is incomplete, especially west of the settlement. Aerial photography dates to August 2024. Vegetation, surface colors, vehicles and shadows can reflect different dates. Boundary, gate and road depictions are unsuitable for surveying, determining public access or navigation.
+[Measurements](surveys/measurements.json) cover 69,256,527 returns in the original survey packets plus 53,949,662 in the additional roof packets. The viewer loads 1,144 context buildings, replacing two with the detailed lots as they decode. Of the 1,144 initial shapes, 835 have level or pitched roof fits, 283 use the median height and 26 use an assumed height. Windows, materials and trim are inferred. There are 36,332 candidate canopy peaks in the settlement crop. The 2,891 distinct parcel identifiers and 168 road paths include adjacent land. The high ridges have no individual tree survey. Missing source footprints remain gaps. Aerial photography dates to August 2024. Vegetation, surface colors, vehicles and shadows can reflect different dates. Boundary, gate and road depictions are unsuitable for surveying, determining public access or navigation.
 
 [Field notes](dossiers/survey.md) link to the [house](dossiers/096-630-017-000.md), [store](dossiers/096-230-036-000.md), [Winding Creek](dossiers/streets/winding.md) and [entrance](dossiers/streets/entrance.md) dossiers. These are immutable research snapshots for this release. Pending language describes the handoff at the time. Current decisions live in [reviews](reviews/), [priority queue](surveys/queue.json) and [survey log](dossiers/evidence.json). See [AGENTS.md](AGENTS.md) and [lot generator contract](scripts/lots/README.md) for follow-up work.
 
 ## Release checks
 
-See the [post-build review](reviews/publication.md) for the visual checks, corrections and limits. Run `.venv/bin/python scripts/verify.py` for the saved release hashes or add `--live` to check all 93 published files through the preview server. Output hashes describe this release on the recorded machine. Changes in platform, libraries, inputs or authored work may change them.
+Run `.venv/bin/python scripts/test_roofs.py` to check five synthetic roof cases. See the [landscape and roof review](reviews/landscape.md) and [first publication](reviews/publication.md) for the visual checks, corrections and limits. Run `.venv/bin/python scripts/verify.py` for the saved release hashes or add `--live` to check all 104 published files through the preview server. Output hashes describe this release on the recorded machine. Changes in platform, libraries, inputs or authored work may change them.

@@ -1,0 +1,15 @@
+{
+  "id":"torch",
+  "approved":true,
+  "stage":"North commemorative torch and restored north display, lit state illustrative",
+  "date":"2026-12-30",
+  "researcher":"entrance_survey",
+  "builder":"entrance_build",
+  "reviewer":"lead",
+  "researchCommit":"19a6b58596c1d67e11de352cc7e80458f24b4bb9",
+  "inputs":{
+    "md":"83d3cd711596cb8b1abfe6c7bf4b93ee67f74f7fa968f96993701e4e61c55f9d",
+    "json":"fd898d3cf904e08070c5c68009aa012333a22c6348523ff54086ca65c57897df"
+  },
+  "review":"I inspected GXQuevR5uzW6FZijzliD_Q at headings 337 and 226, pitch 12. The black shallow dish on the north tripod precedes the 2024 restoration confirmed by Palisades Tahoe. My independent 3DEP crop of class != 18 returns 1.3–12.5 m above the DEM, within 1.6 m horizontally and 0.35 m vertically of (1798.71,278.50,67.60), gives 55 points, median (1798.80,278.57,67.59), 95th percentile radius 1.16 m. Same test near (1777.51,207.66,68.25) gives zero. Approve a single open tripod and flared shallow dish. Follow the researcher's Apple observation for the restored north sign, 28 approximate panels and open lowest bay. Retain the older south study. Offer the lit flame as a simulation with an unlit option. Size, motion and technology of any live display are unknown."
+}

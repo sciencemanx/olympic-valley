@@ -55,15 +55,41 @@ let field;
 const blank = new T.DataTexture(new Uint8Array(4), 1, 1);
 blank.needsUpdate = true;
 
+// Packed linear data, not color images. R/B hold signed tangent normal
+// components, G captures the scan's relative albedo (scripts/materials.py).
+const layers = {};
+let loading;
+export function loadMaterials() {
+  if (!loading) {
+    const loader = new T.TextureLoader();
+    loading = Promise.all(
+      ["turf", "duff", "stone", "upland"].map(async (name) => {
+        const map = await loader.loadAsync(name + ".jpg");
+        map.wrapS = map.wrapT = T.RepeatWrapping;
+        map.anisotropy = 4;
+        layers[name + "Map"] = { value: map };
+      }),
+    );
+  }
+  return loading;
+}
+export function stoneMap() {
+  return layers.stoneMap;
+}
+
 const landscape = /* glsl */ `
 varying vec3 terrainPoint, terrainNormal;
 uniform float relief;
 uniform vec4 terrainClimate;
 uniform sampler2D surfaceField, groundMap, baseMap, paving, habitat;
+uniform sampler2D turfMap, duffMap, stoneMap, uplandMap;
+uniform float storm;
+vec3 groundBump = vec3(0.);
 
 vec3 landscapeColor() {
   // Coordinates are local metres. The shared mask spans the full study area.
   vec3 p = terrainPoint;
+  float viewRange = length(cameraPosition-p);
   vec2 uv = (vec2(8000., 2750.) + vec2(p.x, -p.z)) / vec2(10500.,6750.);
   vec3 mask = texture2D(groundMap, uv).rgb;
   // Use only the broad distribution of August vegetation from 3 m imagery.
@@ -107,7 +133,7 @@ vec3 landscapeColor() {
   vec3 meadow = mix(grass,soil,litter);
   vec3 canopy = mix(vec3(.056,.104,.065), vec3(.114,.164,.078), .45 + ridge.b);
   canopy *= vec3(1.) + spring*vec3(.03,.10,.01) + autumn*vec3(.22,-.07,-.18) + winter*vec3(-.03,-.145,.04);
-  meadow = mix(meadow,canopy,forest*(.28+.72*smoothstep(85.,430.,length(cameraPosition-p))));
+  meadow = mix(meadow,canopy,forest*(.28+.72*smoothstep(85.,430.,viewRange)));
   vec3 granite = mix(vec3(.202,.209,.211),vec3(.49,.445,.368),.47+.8*ridge.b+.53*cluster.g);
   // Tonal variation follows local slope on exposed stone and short grass
   // clumps on the floor. Mips remove fine flecks as the view pulls back.
@@ -140,6 +166,50 @@ vec3 landscapeColor() {
   hard *= step(0.,min(siteUV.x,siteUV.y))*step(max(siteUV.x,siteUV.y),1.);
   vec3 asphalt = vec3(.122,.117,.111)*(.97+.21*cluster.a+.21*tuft.r+.15*fine.r);
   float edge = smoothstep(.21,.59,hard+.056*fine.r);
+  // Scanned material grain sits in metre space across patch edges. Use
+  // explicit gradients because distance gates can split a fragment quad.
+  // Keep the broad broken rock and meadow scales into the middle distance.
+  vec2 metre = vec2(p.x,-p.z)+vec2(.22,.32)*p.y+cluster.ba*.56;
+  vec2 dx=dFdx(metre), dy=dFdy(metre);
+  if (viewRange < 880.) {
+    vec3 wild = textureGrad(uplandMap,metre/21.,dx/21.,dy/21.).rgb-.5;
+    vec3 rock = textureGrad(stoneMap,metre/8.9,dx/8.9,dy/8.9).rgb-.5;
+    float mineral=max(stone,crag*(.46+.54*steep)*(1.-.46*forest));
+    float gravel=max(mineral,.52*verge);
+    // Break repeated fissure patterns across bare outcrops. Rotate the
+    // tangent normals back into the original east/north coordinate frame.
+    if (gravel > .02) {
+      mat2 turn=mat2(.6,-.8,.8,.6);
+      vec3 split=textureGrad(stoneMap,turn*metre/14.7,turn*dx/14.7,turn*dy/14.7).rgb-.5;
+      split.rb=split.rb*turn;
+      rock=mix(rock,split,smoothstep(-.2,.2,cluster.g+.43*tuft.a));
+    }
+    vec3 detail=mix(wild,rock,gravel);
+    float nearGrain=1.-smoothstep(36.,124.,viewRange);
+    if (viewRange < 124.) {
+      vec3 turf=textureGrad(turfMap,metre/2.25,dx/2.25,dy/2.25).rgb-.5;
+      vec3 floorGrain=textureGrad(duffMap,metre/3.75,dx/3.75,dy/3.75).rgb-.5;
+      // Erode abrupt habitat boundaries with broad relief and the scans'
+      // local brightness. This lets straw and pine litter break into grass.
+      float bare = .83*litter + .58*verge - .39*wet - .18*yard +
+                   .51*tuft.a + .37*wild.g + .32*floorGrain.g - .20*turf.g;
+      float earth = smoothstep(.15,.63,bare);
+      float stones = smoothstep(.29,.71,gravel+.48*wild.g+.22*rock.g);
+      vec3 micro = mix(mix(turf,floorGrain,earth),rock,stones);
+      detail=mix(detail,micro,nearGrain);
+      // Local absorption and color shift between exposed earth, young
+      // blades and brighter dry tips, underneath the full seasonal tint.
+      vec3 tones=mix(vec3(.79,.97,.70),vec3(.96,.83,.77),earth);
+      tones+=vec3(.39,.086,-.16)*(1.-earth)*turf.g;
+      ground*=mix(vec3(1.),tones,(1.-stones)*nearGrain);
+      ground*=1.+nearGrain*(.64*wild.g+.35*tuft.a);
+      asphalt*=1.+nearGrain*(.53*floorGrain.g+.24*fine.g);
+    }
+    float strength=(1.-smoothstep(430.,880.,viewRange))*(1.-edge)*(1.-mask.b);
+    ground*=1.+strength*clamp(detail.g*(1.8+.51*nearGrain),-.66,.88);
+    vec3 bump=vec3(detail.r,0.,-detail.b)*1.73*strength;
+    groundBump=bump-dot(bump,n)*n;
+  }
   ground=mix(ground,asphalt,edge);
   vec3 water = mix(vec3(.042,.153,.163),vec3(.09,.236,.215),.42+cluster.b+.35*tuft.r);
   float snow = terrainClimate.w;
@@ -149,14 +219,21 @@ vec3 landscapeColor() {
     float elevation = smoothstep(85.,850.,p.y);
     float shelter = .37*elevation-.145*n.z+.075*mask.r-.066*forest;
     float cliff = smoothstep(.33,.95,steep);
-    float local = 1.-smoothstep(1100.,4600.,length(cameraPosition-p));
+    float local = 1.-smoothstep(1100.,4600.,viewRange);
     float drift = .35*ridge.r+.16*ridge.g+.25*cluster.b+local*(.20*cluster.b+.24*tuft.a+.11*fine.r);
-    float load = snow + shelter + drift - .35*cliff - .44*hard;
+    float unplowed=step(.5,storm);
+    float cleared=hard*(1.-unplowed);
+    float load = snow + shelter + drift - .35*cliff - .44*cleared + .16*unplowed;
     float pack = smoothstep(.285,.63,load)*smoothstep(0.,.105,snow)*(1.-.7*cliff*cliff);
-    float treeline = forest*smoothstep(130.,530.,length(cameraPosition-p));
+    float treeline = forest*smoothstep(130.,530.,viewRange);
     vec3 powder = mix(vec3(.556,.676,.837),vec3(.853,.882,.91),.61+.42*n.z+.22*cluster.g);
-    powder *= (1.-.07*cliff-.068*hard-.22*treeline)*(1.+.052*tuft.a+.049*cluster.r+.03*fine.r);
-    ground = mix(ground,powder,pack*(1.-.47*hard));
+    powder *= (1.-.07*cliff-.068*cleared-.22*treeline)*(1.+.052*tuft.a+.049*cluster.r+.03*fine.r);
+    // Nearby snow is a separate displaced surface. Its holes expose
+    // the earth below, especially the wet patches during a thaw.
+    pack *= smoothstep(125.,210.,viewRange)*(1.-.47*cleared);
+    ground *= 1.-.24*max(0.,-storm)*smoothstep(.01,.23,snow)*(.52+.48*wet);
+    ground = mix(ground,powder,pack);
+    groundBump*=1.-pack;
     water = mix(water,vec3(.09,.187,.213),snow*.65);
   }
   return mix(ground,water,mask.b) * (1. - (.42-.16*snow)*mask.r);
@@ -164,7 +241,7 @@ vec3 landscapeColor() {
 `;
 
 // Share this value across every renderer program compiled for a patch.
-export function groundClimate(material, season, snow) {
+export function groundClimate(material, season, snow, scenario = "plowed") {
   const state = (material.userData.terrainClimate ??= {
     value: new T.Vector4(0, 0, 0, 0),
   });
@@ -174,6 +251,13 @@ export function groundClimate(material, season, snow) {
     Number(season === "winter"),
     T.MathUtils.clamp(snow, 0, 1),
   );
+  const storm = (material.userData.storm ??= { value: 0 });
+  storm.value =
+    scenario === "thaw"
+      ? -1
+      : scenario === "fresh" || scenario === "drift"
+        ? 1
+        : 0;
 }
 
 export function terrainMaterial(
@@ -188,6 +272,8 @@ export function terrainMaterial(
   groundClimate(m, "summer", 0);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.terrainClimate = m.userData.terrainClimate;
+    shader.uniforms.storm = m.userData.storm;
+    Object.assign(shader.uniforms, layers);
     // Share the mode across programs when near shadows change the defines.
     m.userData.uniform ??= { value: m.userData.relief ?? 2 };
     shader.uniforms.relief = m.userData.uniform;
@@ -206,9 +292,10 @@ export function terrainMaterial(
       );
     shader.fragmentShader =
       landscape +
-      shader.fragmentShader.replace(
-        "#include <map_fragment>",
-        `if (relief > 1.5) {
+      shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `if (relief > 1.5) {
          diffuseColor.rgb = landscapeColor();
        } else if (relief > .5) {
          float heightM = terrainPoint.y;
@@ -220,7 +307,12 @@ export function terrainMaterial(
          #include <map_fragment>
          diffuseColor.rgb = pow(diffuseColor.rgb,vec3(.92)) * vec3(.90,1.,.98);
        }`,
-      );
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `#include <normal_fragment_maps>
+        if(relief > 1.5) normal=normalize(normal+mat3(viewMatrix)*groundBump);`,
+        );
   };
   return m;
 }

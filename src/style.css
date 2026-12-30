@@ -671,9 +671,46 @@ dialog a {
   width: min(288px, calc(100vw - 94px));
   z-index: 2;
 }
+#conditions {
+  max-height: calc(100dvh - 94px);
+  overflow: auto;
+}
+#conditions output {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+#pass {
+  margin-top: 10px;
+  padding-top: 2px;
+  border-top: 1px solid #dce2dc;
+}
+#pass label {
+  margin-top: 10px;
+}
 #conditions [aria-pressed="true"] {
   background: var(--green);
   color: white;
+}
+#conditions .storm-title {
+  margin: 14px 0 6px;
+}
+.storms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #e5ede6;
+  border-radius: 9px;
+  gap: 3px;
+  padding: 3px;
+}
+.storms button {
+  font-size: 12px;
+  font-weight: 550;
+  padding: 6px 4px;
+  border-radius: 6px;
+}
+.storms button:hover {
+  background: #fff;
 }
 #conditions input {
   width: 100%;
@@ -708,6 +745,7 @@ dialog a {
   }
   #conditions {
     right: 71px;
-    top: min(311px, calc(100dvh - 293px));
+    top: min(311px, max(12px, calc(100dvh - 475px)));
+    max-height: calc(100dvh - 24px);
   }
 }

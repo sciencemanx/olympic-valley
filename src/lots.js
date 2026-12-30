@@ -1,3 +1,4 @@
+import { lotSnow } from "./lotSnow.js";
 import { shelter } from "./shelter.js";
 import { Group } from "three";
 import { finishMaterial } from "./weather.js";
@@ -66,14 +67,25 @@ export async function lots(sites, models, camera, terrain, request) {
     if (first) mask();
     document.body.dataset[e.s.id] = String(lod);
   }
-  function update() {
+  const mantles = new WeakMap();
+  function update(amount, storm) {
     for (const e of entries) {
       const p = camera.position,
         d = Math.hypot(p.x - e.x, p.y - e.z, p.z + e.y);
       const lod = e.manifest.levels.findLastIndex((l) => d >= l.distance);
       const l = e.manifest.levels[lod];
-      if (e.loaded.has(lod)) display(e, e.loaded.get(lod), lod);
-      else if (!e.pending) {
+      if (e.loaded.has(lod)) {
+        const obj = e.loaded.get(lod);
+        display(e, obj, lod);
+        if (lod < 3) {
+          if (amount > 0.001 && !mantles.has(obj)) {
+            const snow = lotSnow(obj, lod);
+            mantles.set(obj, snow);
+            obj.add(snow);
+          }
+          mantles.get(obj)?.userData.update?.(amount, storm);
+        }
+      } else if (!e.pending) {
         e.pending = true;
         loader
           .loadAsync(e.dir + l.file)
@@ -89,7 +101,7 @@ export async function lots(sites, models, camera, terrain, request) {
                     : "lot";
                 o.material = finishMaterial(
                   o.material.clone(),
-                  kind,
+                  kind === "roof" && lod < 3 ? "covered" : kind,
                   shade,
                   o.name === "Joinery",
                 );

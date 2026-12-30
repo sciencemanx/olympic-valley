@@ -1,3 +1,6 @@
+import { shellSnow } from "./shellSnow.js";
+import { terrainLod } from "./terrainLod.js";
+import { snowSurface } from "./snow.js";
 import { joinery } from "./joinery.js";
 import { understory } from "./understory.js";
 import { framing } from "./framing.js";
@@ -12,6 +15,7 @@ import { Terrain, estimates, scan, json } from "./world.js";
 import {
   climate,
   weatherControls,
+  loading,
   syncWeather,
   finishMaterial,
 } from "./weather.js";
@@ -31,6 +35,9 @@ const sunshine = new T.Vector3(-0.52, 0.93, 0.61)
 sun.position.copy(sunshine);
 scene.add(sun.target);
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
+let shadowState = "";
+const lastTrees = new T.Vector3();
 renderer.shadowMap.type = T.PCFShadowMap;
 sun.shadow.mapSize.set(1536, 1536);
 Object.assign(sun.shadow.camera, {
@@ -89,6 +96,10 @@ let w,
   queued = false,
   flight,
   updateLots,
+  updateShellSnow,
+  updateTerrain,
+  updateSnow,
+  snowLoading,
   updateTrim,
   plants,
   windingMesh,
@@ -118,7 +129,13 @@ function request() {
 function resize() {
   w = innerWidth;
   h = innerHeight;
-  dpr = Math.min(1.75, devicePixelRatio);
+  // Preserve desktop detail and avoid drawing a 5K back buffer on large
+  // Retina displays. Vector labels and the UI stay at their own resolution.
+  dpr = Math.min(
+    1.75,
+    devicePixelRatio,
+    Math.max(1, Math.sqrt(3600000 / (w * h))),
+  );
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h, false);
   $("#overlay").width = w * dpr;
@@ -1117,32 +1134,72 @@ function frame(t) {
   }
   if (windingMesh) windingMesh.visible = state.roads;
   if (roadMesh) roadMesh.visible = state.roads && world.mode !== 0;
-  updateLots?.();
+  updateTerrain?.(camera.position);
+  const { total, left, after } = loading();
+  const amount = world.mode === 2 && !pointMode ? total : 0;
+  if (updateTerrain && amount > 0 && !snowLoading) ensureSnow();
+  updateLots?.(amount, climate.storm);
+  updateShellSnow?.(amount, climate.storm, camera.position);
+  updateSnow?.(
+    camera.position,
+    controls.target,
+    amount ? climate.snow : 0,
+    climate.storm,
+    left,
+    after,
+  );
   updateTrim?.(camera.position);
   if (plants) {
     plants.visible = models.trees.visible && world.mode === 2 && r < 440;
     if (plants.visible)
-      plants.userData.update(camera.position, climate.season, climate.snow);
+      plants.userData.update(camera.position, climate.season, amount, camera);
   }
   sun.castShadow = r < 190 && !pointMode;
   if (sun.castShadow) {
-    const extent = Math.round(Math.max(46, r * 0.86));
-    if (sun.shadow.camera.right !== extent) {
-      Object.assign(sun.shadow.camera, {
-        left: -extent,
-        right: extent,
-        bottom: -extent,
-        top: extent,
-        near: 0.1,
-        far: extent * 4 + 120,
-      });
-      sun.shadow.camera.updateProjectionMatrix();
+    // The light is fixed while orbiting. Reuse the same projected map
+    // until its casters, receiver area or footprint actually change.
+    const extent = Math.max(46, 6 * Math.ceil((r * 0.86) / 6));
+    const anchor = models?.trees.userData.anchor;
+    const next = [
+      extent,
+      state.buildings,
+      state.roads,
+      state.trees,
+      climate.season,
+      amount,
+      climate.storm,
+      left,
+      after,
+      document.body.dataset.painted,
+      document.body.dataset.seven,
+      models?.trees.userData.shadows,
+      !!updateTrim,
+    ].join("/");
+    if (
+      next !== shadowState ||
+      sun.target.position.distanceToSquared(controls.target) > 9 ||
+      (state.trees && anchor && !lastTrees.equals(anchor))
+    ) {
+      shadowState = next;
+      if (anchor) lastTrees.copy(anchor);
+      renderer.shadowMap.needsUpdate = true;
+      if (sun.shadow.camera.right !== extent) {
+        Object.assign(sun.shadow.camera, {
+          left: -extent,
+          right: extent,
+          bottom: -extent,
+          top: extent,
+          near: 0.1,
+          far: extent * 4 + 120,
+        });
+        sun.shadow.camera.updateProjectionMatrix();
+      }
+      sun.position
+        .copy(controls.target)
+        .addScaledVector(sunshine, Math.max(1, extent / 56));
+      sun.target.position.copy(controls.target);
     }
-    sun.position
-      .copy(controls.target)
-      .addScaledVector(sunshine, Math.max(1, extent / 56));
-    sun.target.position.copy(controls.target);
-  }
+  } else shadowState = "";
   renderer.render(scene, camera);
   drawOverlay(r);
   $("#north").style.transform = "rotate(" + az + "rad)";
@@ -1172,6 +1229,15 @@ function fail(e) {
   console.error(e);
   $("#loading").hidden = false;
   $("#loading").textContent = "Unable to load map data. Check the local build.";
+}
+function ensureSnow() {
+  snowLoading = snowSurface(world)
+    .then((update) => {
+      updateSnow = update;
+      document.body.dataset.snow = "ready";
+      request();
+    })
+    .catch(fail);
 }
 async function boot() {
   resize();
@@ -1243,7 +1309,10 @@ async function boot() {
       request();
     }),
   ]);
+  updateTerrain = terrainLod(world);
+  if (climate.snow > 0) ensureSnow();
   updateLots = await lots(data.sites, models, camera, world, request);
+  updateShellSnow = shellSnow(models);
   updateTrim = joinery(models, roads, world);
   const openings = models.reports.flatMap((r) => r.openings ?? []);
   document.body.dataset.entries = String(
@@ -1276,6 +1345,7 @@ async function boot() {
   request();
   await new Promise(requestAnimationFrame);
   if (location.hash === "#frontage") choose("frontage", true);
+  if (climate.snow > 0) await snowLoading;
   performance.mark("survey");
   document.body.dataset.ready = "true";
 }

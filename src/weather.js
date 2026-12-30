@@ -11,24 +11,59 @@ export const climate = {
   season,
   snow: Number.isFinite(snow) ? Math.min(100, Math.max(0, snow)) / 100 : 0,
 };
+const knob = (name, max, initial = 0) => {
+  const value = Number(params.get(name) ?? initial);
+  return Number.isFinite(value)
+    ? Math.max(0, Math.min(max, Math.round(value)))
+    : initial;
+};
+climate.residual = knob("residual", 60, 4);
+climate.refill = knob("refill", 40);
+export function loading(state = climate) {
+  const plow = state.storm === "plowed" && state.snow > 0;
+  const after = plow ? state.refill / 100 : 0;
+  return {
+    left: plow ? state.residual / 100 : 0,
+    after,
+    total: Math.min(1, state.snow + after * 1.22),
+  };
+}
 const pack = { value: 0 };
+const slush = { value: 0 },
+  deposit = { value: 0 };
+const roadCover = { value: 0 };
+const stages = {
+  fresh: "Fresh",
+  plowed: "Plowed",
+  drift: "Wind drifts",
+  thaw: "Thaw",
+};
+climate.storm = Object.hasOwn(stages, params.get("storm"))
+  ? params.get("storm")
+  : "plowed";
 export function syncWeather(world, models) {
-  const { season, snow } = climate;
+  const { season } = climate;
+  const { total: snow, left, after } = loading();
   // Survey photography and contours retain their original readings.
   const amount = world.mode === 2 ? snow : 0;
   pack.value = amount;
+  slush.value = amount ? (climate.snow * left * 100) / 157 : 0;
+  deposit.value = amount ? after : 0;
+  roadCover.value =
+    climate.storm === "fresh" || climate.storm === "drift" ? 1 : 0;
   if (models)
     forestClimate(models.trees, world.mode === 2 ? season : "summer", amount);
   for (const material of new Set(
     Object.values(world.tiles).map((t) => t.mesh.material),
   ))
-    groundClimate(material, season, amount);
+    groundClimate(material, season, amount, climate.storm);
 }
 
 export function weatherControls(apply) {
   const control = document.querySelector("#weather"),
     panel = document.querySelector("#conditions");
-  const slider = panel.querySelector("input");
+  const slider = panel.querySelector("#snow");
+  const knobs = ["residual", "refill"];
   const close = () => {
     panel.hidden = true;
     control.setAttribute("aria-expanded", "false");
@@ -36,8 +71,18 @@ export function weatherControls(apply) {
   function display() {
     const percent = Math.round(climate.snow * 100);
     slider.value = percent;
+    panel.querySelector("#pass").hidden =
+      climate.storm !== "plowed" || !percent;
+    for (const k of knobs) {
+      panel.querySelector("#" + k).value = climate[k];
+      panel.querySelector('output[for="' + k + '"]').textContent =
+        climate[k] + (k === "residual" ? "%" : " cm");
+    }
     panel.querySelector("strong").textContent = percent + "%";
-    control.querySelector("span").textContent = climate.season;
+    control.querySelector("span").textContent =
+      climate.season + (percent ? " · " + stages[climate.storm] : "");
+    for (const b of panel.querySelectorAll("[data-storm]"))
+      b.setAttribute("aria-pressed", b.dataset.storm === climate.storm);
     control.classList.toggle("snowing", percent > 0);
     for (const b of panel.querySelectorAll("[data-season]"))
       b.setAttribute("aria-pressed", b.dataset.season === climate.season);
@@ -52,6 +97,18 @@ export function weatherControls(apply) {
       url.searchParams.set("season", climate.season);
       url.searchParams.set("snow", slider.value);
     }
+    if (climate.storm === "plowed" || !climate.snow)
+      url.searchParams.delete("storm");
+    else url.searchParams.set("storm", climate.storm);
+    for (const k of knobs) {
+      if (
+        climate.snow &&
+        climate.storm === "plowed" &&
+        climate[k] !== (k === "refill" ? 0 : 4)
+      )
+        url.searchParams.set(k, climate[k]);
+      else url.searchParams.delete(k);
+    }
     history.replaceState(null, "", url);
     apply();
   }
@@ -64,6 +121,20 @@ export function weatherControls(apply) {
     button.onclick = () => {
       climate.season = button.dataset.season;
       climate.snow = seasons[climate.season] / 100;
+      change();
+    };
+  for (const b of panel.querySelectorAll("[data-storm]"))
+    b.onclick = () => {
+      climate.storm = b.dataset.storm;
+      if (!climate.snow) {
+        climate.season = "winter";
+        climate.snow = 0.64;
+      }
+      change();
+    };
+  for (const k of knobs)
+    panel.querySelector("#" + k).oninput = (e) => {
+      climate[k] = e.target.valueAsNumber;
       change();
     };
   slider.oninput = () => {
@@ -96,22 +167,34 @@ export function finishMaterial(mat, kind, shade = null, glazing = false) {
   mat.onBeforeCompile = (s, renderer) => {
     original(s, renderer);
     s.uniforms.ovPack = pack;
+    s.uniforms.ovUnplowed = roadCover;
+    s.uniforms.ovSlush = slush;
+    s.uniforms.ovNew = deposit;
     if (shade) {
       s.uniforms.ovSky = { value: shade.texture };
       s.uniforms.ovFrame = { value: shade.frame };
     }
     s.vertexShader =
-      "varying vec3 ovPoint; varying vec2 ovFace;\n" +
+      "uniform float ovSlush,ovNew; varying vec3 ovPoint; varying vec2 ovFace;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `
       #include <begin_vertex>
       ovPoint=position;
+      ${
+        kind === "road"
+          ? `
+      // Paved surfaces sit a few cm above the DEM. Lift the skin with
+      // compacted residue and fresh powder so both meet the bank.
+      float ridges=sin(.66*position.x+1.41*position.z)*sin(2.71*position.x-.48*position.z);
+      transformed.y+=ovSlush*(.85+.11*ridges)+ovNew*(.91+.045*ridges);`
+          : ""
+      }
       ovFace=vec2(abs(normal.y),normal.z*sign(normal.y));`,
       );
     s.fragmentShader =
       `
-      uniform float ovPack;
+      uniform float ovPack,ovUnplowed,ovSlush,ovNew;
       varying vec3 ovPoint; varying vec2 ovFace;
       ${
         shade
@@ -174,18 +257,30 @@ export function finishMaterial(mat, kind, shade = null, glazing = false) {
           : ""
       }
       ${
-        kind !== "lot"
+        kind !== "lot" && kind !== "covered"
           ? `
         if(ovPack>.001 && ovFace.x>.38 ${kind === "shell" ? "&& vPanel.x > -9999." : ""}){
           float m=driftAt(xy*.51)*.20+driftAt(xy*2.9)*.07+driftAt(xy*.117)*.19-.23;
           float rate=ovPack+m-.33*(1.-ovFace.x)-.091*ovFace.y;
-          float cover=${kind === "road" ? "smoothstep(.65,1.22,rate)*.72" : "smoothstep(.08,.52,rate)*smoothstep(.0,.16,ovPack)"};
+          ${
+            kind === "road"
+              ? `
+          // A wet scrape reads darker than the new powder falling over it.
+          float churn=driftAt(xy*vec2(9.2,2.4))-.5;
+          float compact=ovSlush*(.87+1.3*m+.27*churn);
+          float crust=smoothstep(.002,.085,compact);
+          vec3 ice=mix(vec3(.29,.345,.391),vec3(.56,.64,.73),smoothstep(.04,.22,compact));
+          diffuseColor.rgb=mix(diffuseColor.rgb*.83,ice,crust);
+          float cover=mix(smoothstep(.0,.056,ovNew*(.95+m)),smoothstep(.035,.33,rate),ovUnplowed);`
+              : `
+          float cover=smoothstep(.08,.52,rate)*smoothstep(.0,.16,ovPack);`
+          }
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.783,.835,.897)*(.97+.12*m),cover);
         }
       `
           : ""
       }
-      ${shade && kind !== "roof" ? "diffuseColor.rgb*=1.-.48*ceiling();" : ""}
+      ${shade && kind !== "roof" && kind !== "covered" ? "diffuseColor.rgb*=1.-.48*ceiling();" : ""}
     `,
       );
   };

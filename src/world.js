@@ -1,7 +1,7 @@
 import { finishMaterial } from "./weather.js";
 import { facadeMaterials } from "./facades.js";
 import { forest } from "./forest.js";
-import { terrainMaterial } from "./ground.js";
+import { loadMaterials, terrainMaterial } from "./ground.js";
 import * as T from "three";
 export const json = (url) =>
   fetch(url).then((r) => {
@@ -60,6 +60,7 @@ export class Terrain {
       textures.loadAsync("cover.png"),
       mask("paving", 7600, 6750, 1),
       mask("habitat", 3500, 2250, 4),
+      loadMaterials(),
     ]);
     const { frame, cols, rows, n } = manifest;
     this.manifest = manifest;

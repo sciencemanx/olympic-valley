@@ -1,3 +1,4 @@
+import { farSnow } from "./snow.js";
 import * as T from "three";
 
 // The same periodic field is shared by all patches. Store the smooth spectrum,
@@ -84,6 +85,9 @@ uniform vec4 terrainClimate;
 uniform sampler2D surfaceField, groundMap, baseMap, paving, habitat;
 uniform sampler2D turfMap, duffMap, stoneMap, uplandMap;
 uniform float storm;
+uniform vec4 stormWeights;
+uniform bool bakingReady;
+uniform sampler2D frameDepth,eastDepth;
 vec3 groundBump = vec3(0.);
 
 vec3 landscapeColor() {
@@ -230,7 +234,16 @@ vec3 landscapeColor() {
     powder *= (1.-.07*cliff-.068*cleared-.22*treeline)*(1.+.052*tuft.a+.049*cluster.r+.03*fine.r);
     // Nearby snow is a separate displaced surface. Its holes expose
     // the earth below, especially the wet patches during a thaw.
-    pack *= smoothstep(125.,210.,viewRange)*(1.-.47*cleared);
+    if(bakingReady){
+      // Axis order here follows the north-to-south arrays of the bake.
+      vec2 regional=(p.xz+vec2(500.,1600.))/vec2(3000.,2100.);
+      vec2 border=min(regional,1.-regional);
+      float depth=dot(texture2D(frameDepth,vec2(uv.x,1.-uv.y)),stormWeights);
+      float blend=smoothstep(.0,.083,min(border.x,border.y));
+      depth=mix(depth,dot(texture2D(eastDepth,regional),stormWeights),blend);
+      float spread=smoothstep(.014,.141,depth+.065*tuft.a);
+      pack=spread*(1.-.47*cliff*cliff)*smoothstep(125.,210.,viewRange);
+    }
     ground *= 1.-.24*max(0.,-storm)*smoothstep(.01,.23,snow)*(.52+.48*wet);
     ground = mix(ground,powder,pack);
     groundBump*=1.-pack;
@@ -273,7 +286,7 @@ export function terrainMaterial(
   m.onBeforeCompile = (shader) => {
     shader.uniforms.terrainClimate = m.userData.terrainClimate;
     shader.uniforms.storm = m.userData.storm;
-    Object.assign(shader.uniforms, layers);
+    Object.assign(shader.uniforms, layers, farSnow);
     // Share the mode across programs when near shadows change the defines.
     m.userData.uniform ??= { value: m.userData.relief ?? 2 };
     shader.uniforms.relief = m.userData.uniform;

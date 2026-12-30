@@ -101,9 +101,26 @@
         <button data-season="autumn">Autumn</button
         ><button data-season="winter">Winter</button>
       </div>
-      <label for="snow">Snow cover <strong>0%</strong></label>
+      <h2 class="storm-title">Snow conditions</h2>
+      <div class="storms">
+        <button data-storm="fresh">Fresh</button>
+        <button data-storm="plowed">Plowed</button>
+        <button data-storm="drift">Wind drifts</button>
+        <button data-storm="thaw">Thaw</button>
+      </div>
+      <label for="snow">Snow amount <strong>0%</strong></label>
       <input type="range" min="0" max="100" step="1" id="snow" value="0" />
-      <p>Illustrative conditions · Landscape view</p>
+      <div id="pass" hidden>
+        <label for="residual"
+          >Left by plow <output for="residual"></output
+        ></label>
+        <input id="residual" type="range" min="0" max="60" step="1" value="4" />
+        <label for="refill"
+          >Snow since plowing <output for="refill"></output
+        ></label>
+        <input id="refill" type="range" min="0" max="40" step="1" value="0" />
+      </div>
+      <p>Simulated snow · Landscape view</p>
     </section>
     <div id="tools">
       <button id="north" title="Face grid north" aria-label="Face grid north">

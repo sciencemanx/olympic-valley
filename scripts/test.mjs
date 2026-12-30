@@ -252,7 +252,7 @@ try {
       await slider.focus();
       await slider.press("End");
       await settle();
-      assert((await p.locator("output").innerText()).includes("elev."));
+      assert((await p.locator(".profile output").innerText()).includes("elev."));
       await capture(s.id + "-end");
     }
   }
@@ -304,12 +304,33 @@ try {
   await capture("frontage");
   await click("#weather");
   await click("[data-season=winter]");
-  assert.equal(await p.locator("#conditions input").inputValue(), "85");
-  await p.locator("#conditions input").press("End");
+  assert.equal(await p.locator("#snow").inputValue(), "85");
+  await p.locator("#snow").press("End");
   assert(new URL(p.url()).searchParams.get("snow") === "100");
   await click("#weather");
+  await p.waitForSelector("body[data-snow=ready]");
   await capture("winter");
   await click("#weather");
+  for (const key of ["fresh", "drift", "thaw", "plowed"]) {
+    const selector = "[data-storm=" + key + "]";
+    await click(selector);
+    assert.equal(
+      await p.locator(selector).getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.equal(new URL(p.url()).searchParams.get("storm") ?? "plowed", key);
+    assert.equal(await p.locator("#pass").isVisible(), key === "plowed");
+  }
+  for (const [key, limit] of [
+    ["residual", 60],
+    ["refill", 40],
+  ]) {
+    await p.locator("#" + key).press("End");
+    assert.equal(new URL(p.url()).searchParams.get(key), String(limit));
+  }
+  await p.locator("#snow").press("Home");
+  assert(!(await p.locator("#pass").isVisible()));
+  assert(!new URL(p.url()).searchParams.has("refill"));
   await click("[data-season=summer]");
   await click("#weather");
   assert(!new URL(p.url()).searchParams.has("season"));

@@ -87,7 +87,9 @@ vec3 finishWall(vec3 paint, vec3 view) {
              - .17 * pitchLine(offset, .67, .009, px.x));
   }
   float courses = max(1., floor(eave / 3.05 + .5));
-  float storey = clamp(eave / courses, 2.52, 3.8);
+  // Fit both courses below the eave even for compact 4.6 m façades.
+  // A minimum 2.52 m spacing previously pushed the upper pane into the trim.
+  float storey = clamp(eave / courses, 2.28, 3.8);
   float floorId = floor(p.y / storey);
   float floorY = floorId * storey;
   float plinth = max(.39, grade + .2);

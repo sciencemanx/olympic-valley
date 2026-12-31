@@ -6,7 +6,7 @@ Explore the valley from the SR 89 junction to Winding Creek and Painted Rock Cou
 
 ## Try the buildings first
 
-With Git, Node.js and npm installed, run these commands in a terminal. This preview needs no geographic downloads or Python setup.
+With Git, Node.js 20 or newer and npm installed, run these commands in a terminal. This preview needs no geographic downloads or Python setup.
 
 ```sh
 git clone https://github.com/sciencemanx/olympic-valley.git
@@ -16,6 +16,8 @@ npm run preview:models
 ```
 
 Open the [model viewer](http://127.0.0.1:8879/). Choose Painted Rock or [7-Eleven](http://127.0.0.1:8879/?model=seven), drag to orbit and click a surface to inspect its finish. Compare the same view at four detail levels or move the sun. The standalone viewer uses simplified ground. The full valley includes the surrounding streets, terrain, trees and weather.
+
+**Share a single file.** After `npm ci`, run `npm run package:models`. Send just `outputs/Olympic-Valley-Models.html`. Open it in a current desktop browser with WebGL 2 enabled. It includes both interactive exteriors and needs no network or local server. Rebuild it after editing a model.
 
 Both viewers run on your own computer. The repository contains source, surveys, build recipes and checksums. Raw imagery, point clouds, generated models and local captures stay out of Git.
 
@@ -80,4 +82,4 @@ Build stages are `terrain`, `map`, `cloud`, `canopy`, `samples`, `estimates`, `c
 
 ## Release checks
 
-Run `.venv/bin/python scripts/test_roofs.py` to check five synthetic roof cases. Run `node scripts/tests/understory.mjs` for the placement regression. See the [canopy and orbit review](reviews/forest.md), [winter, signal and performance review](reviews/winter.md), [exterior checks](reviews/exteriors.md), [landscape and roof review](reviews/landscape.md) and [first publication](reviews/publication.md) for the visual checks, corrections and limits. Run `.venv/bin/python scripts/verify.py` for the saved release hashes or add `--live` to check all recorded files through the preview server. Output hashes describe this release on the recorded machine. Changes in platform, libraries, inputs or authored work may change them.
+Run `.venv/bin/python scripts/test_roofs.py` to check five synthetic roof cases. Run `node scripts/tests/understory.mjs` for the placement regression. See the [PBR and offline model checks](reviews/materials.md), [canopy and orbit review](reviews/forest.md), [winter, signal and performance review](reviews/winter.md), [exterior checks](reviews/exteriors.md), [landscape and roof review](reviews/landscape.md) and [first publication](reviews/publication.md) for the visual checks, corrections and limits. Run `.venv/bin/python scripts/verify.py` for the saved release hashes or add `--live` to check all recorded files through the preview server. Output hashes describe this release on the recorded machine. Changes in platform, libraries, inputs or authored work may change them.

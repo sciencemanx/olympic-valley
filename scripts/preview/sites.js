@@ -15,7 +15,7 @@ export const sites = {
     origin: [1620, 1054, 73],
     extent: [-20, 18, -22.8, 13],
     focus: [1.7, 6, 0.8],
-    front: [-36, 18],
+    front: [-39, 9],
     rear: [145, 14],
     grade(e, n) {
       const x = e - 1620,
@@ -40,7 +40,7 @@ export const sites = {
     origin: [1820, 410, 60],
     extent: [-15, 17, -14.25, 9],
     focus: [1, 4.45, 0.5],
-    front: [23, 13],
+    front: [23, 7],
     rear: [-144, 16],
     grade(e, n) {
       const x = e - 1820,

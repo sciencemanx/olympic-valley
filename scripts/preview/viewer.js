@@ -219,7 +219,7 @@ function load(changeSite) {
   pressed("lod", lod);
   uri.searchParams.set("model", key);
   uri.searchParams.set("lod", lod);
-  history.replaceState(null, "", uri);
+  if (uri.protocol !== "file:") history.replaceState(null, "", uri);
   renderer.shadowMap.needsUpdate = true;
   $("#status").hidden = true;
   draw();

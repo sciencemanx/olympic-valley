@@ -18,3 +18,13 @@ data/derived/
 __pycache__/
 *.pyc
 .ruff_cache/
+*.jpeg
+*.heic
+*.avif
+*.hdr
+*.exr
+*.mov
+*.mp4
+*.gltf
+.env
+.env.*

@@ -122,6 +122,8 @@ const rad = Math.PI / 180,
   roads = [],
   pins = [],
   roadNames = [],
+  sitesById = new Map(),
+  lotIds = [],
   surveys = {},
   held = new Set();
 let data,
@@ -236,7 +238,7 @@ function toggleScan(on) {
   if (pointObject) pointObject.visible = false;
   if (!on) return;
   const key = active.id;
-  scan(key)
+  scan(active)
     .then((obj) => {
       if (!pointMode || active.id !== key) {
         obj.geometry.dispose();
@@ -363,7 +365,7 @@ function detail() {
     row.append(b);
     return b;
   }
-  if (a.apn)
+  if (a.scan && stats[a.id] > 0)
     action(
       pointMode ? "Exit LiDAR" : "View LiDAR",
       () => {
@@ -477,12 +479,7 @@ function detail() {
   }
   if (a.apn && !route && !pointMode) {
     const bar = add("div", "", "viewpoints");
-    for (const label of [
-      "Front",
-      a.id === "painted" ? "Deck" : "Highway",
-      "Roof",
-      ...(a.id === "painted" ? ["Tracks", "Trees"] : []),
-    ]) {
+    for (const label of a.viewLabels) {
       const button = document.createElement("button");
       button.textContent = label;
       button.onclick = () => {
@@ -638,17 +635,46 @@ const exteriorViews = {
   "entrance-east": [1837.7, 236.8, 69.8, 20, -96, -5],
   "entrance-southbound": [1816.9, 230.8, 70.4, 23, 160, -6],
   "entrance-west": [1816.7, 250.1, 69.75, 17, 21, -6.2],
-  "painted-trees": [1590.5, 1023.5, 93.13, 17, 57, 12],
   "painted-upward": [1590.5, 1023.5, 93.13, 14, 57, -25],
   "painted-canopy": [1598, 1034, 87, 229, -30, 89],
-  "painted-tracks": [1604, 1033, 77, 55, -30, 60],
-  "painted-front": [1620.2, 1054.3, 79.6, 26, -45.7, 8.2],
-  "painted-deck": [1621.6, 1052.45, 78.65, 27.8, 133, 8.2],
-  "painted-roof": [1620, 1053.5, 79.7, 51, 0, 73],
-  "seven-front": [1821.3, 404.7, 64.19, 18.5, -26, 8.2],
-  "seven-highway": [1821, 407, 65.1, 43, 73, 19],
-  "seven-roof": [1821, 407, 65.1, 51, 0, 73],
 };
+const lotViews = {
+  painted: {
+    Front: [1620.2, 1054.3, 79.6, 26, -45.7, 8.2],
+    Deck: [1621.6, 1052.45, 78.65, 27.8, 133, 8.2],
+    Roof: [1620, 1053.5, 79.7, 51, 0, 73],
+    Tracks: [1604, 1033, 77, 55, -30, 60],
+    Trees: [1590.5, 1023.5, 93.13, 17, 57, 12],
+  },
+  seven: {
+    Front: [1821.3, 404.7, 64.19, 18.5, -26, 8.2],
+    Highway: [1821, 407, 65.1, 43, 73, 19],
+    Roof: [1821, 407, 65.1, 51, 0, 73],
+  },
+};
+function prepareLot(site) {
+  lotIds.push(site.id);
+  // The address may be in a parking lot. Frame the approved footprint
+  // without implying which side is the entrance or faces a public road.
+  if (!site.aim) {
+    const bounds = range({ xy: surveys[site.id].outline });
+    const x = (bounds.x1 + bounds.x2) / 2,
+      y = (bounds.y1 + bounds.y2) / 2;
+    site.aim = [x, y, world.grade(x, y) + 4];
+  }
+  site.camera ??= [43, 20, 0];
+  const [distance, , angle] = site.camera;
+  const views = Object.hasOwn(lotViews, site.id)
+    ? lotViews[site.id]
+    : {
+        Oblique: [...site.aim, distance, angle + 45, 28],
+        Reverse: [...site.aim, distance, angle + 180, 20],
+        Roof: [...site.aim, Math.max(51, distance), 0, 73],
+      };
+  site.viewLabels = Object.keys(views);
+  for (const [label, shot] of Object.entries(views))
+    exteriorViews[site.id + "-" + label.toLowerCase()] = shot;
+}
 function exteriorView(id, snap = false) {
   const [e, n, z, dist, angle, tilt] = exteriorViews[id];
   if (id.startsWith("painted-"))
@@ -677,7 +703,7 @@ function choose(id, snap = false) {
   controls.maxPolarAngle = shot?.startsWith("entrance-") ? 1.76 : 1.43;
   const front = id === "frontage";
   const homes = id === "homes" || front;
-  const a = data.sites.find((s) => s.id === id) || data.sites[0];
+  const a = sitesById.get(id) || sitesById.get("winding");
   station = null;
   route = false;
   $("#tip").hidden = true;
@@ -809,7 +835,7 @@ function dialog(which) {
     add("h3", "Moving around");
     add(
       "p",
-      "Drag to orbit. Shift-drag or right-drag to pan. Scroll or pinch to zoom. Use W A S D to move and 1–6 to visit places. Choose a lot for its county record. Escape clears the selection.",
+      `Drag to orbit. Shift-drag or right-drag to pan. Scroll or pinch to zoom. Use W A S D to move and 1–${Math.min(9, data.sites.length)} to visit places. Choose a lot for its county record. Escape clears the selection.`,
     );
     add("h3", "Survey layers");
     add(
@@ -822,7 +848,7 @@ function dialog(which) {
     );
     add(
       "p",
-      "The two address stops have modeled exteriors. Other buildings use fitted roof planes or simpler massing. Doors, windows, trim and finishes are illustrative. A garage requires nearby pavement extending toward the wall. Select a parcel to see the evidence for its largest footprint. Open either address and choose View LiDAR for direct returns. The upper neighborhood has documented gated access.",
+      "Address stops show the surveyed lots. Other buildings use fitted roof planes or simpler massing. Doors, windows, trim and finishes are illustrative. A garage requires nearby pavement extending toward the wall. Select a parcel to see the evidence for its largest footprint. Where available, choose View LiDAR for direct returns. The upper neighborhood has documented gated access.",
     );
   } else {
     const item = panels[active.id];
@@ -864,8 +890,8 @@ function prepareUI() {
   data.sites.forEach((a, i) => {
     const b = document.createElement("button");
     b.innerHTML =
-      "<span>0" +
-      (i + 1) +
+      "<span>" +
+      String(i + 1).padStart(2, "0") +
       "</span>" +
       a.title +
       '<i class="' +
@@ -874,7 +900,7 @@ function prepareUI() {
     b.dataset.place = a.id;
     b.onclick = () => choose(a.id);
     $("nav").append(b);
-    if ([1, 2, 3].includes(i)) {
+    if (a.apn || a.id === "entrance") {
       const el = document.createElement("button");
       el.className = "pin";
       el.textContent = a.title;
@@ -935,7 +961,7 @@ function prepareUI() {
       detail();
       request();
     }
-    if ("123456".includes(e.key) && e.key.length === 1)
+    if (/^[1-9]$/.test(e.key) && data.sites[+e.key - 1])
       choose(data.sites[+e.key - 1].id);
     if (
       !e.metaKey &&
@@ -1282,8 +1308,7 @@ function frame(t) {
       climate.storm,
       left,
       after,
-      document.body.dataset.painted,
-      document.body.dataset.seven,
+      ...lotIds.map((id) => document.body.dataset[id]),
       models?.trees.userData.shadows,
       !!updateTrim,
     ].join("/");
@@ -1368,6 +1393,10 @@ async function boot() {
     }),
   );
   surveys.court = await json("street/court.json");
+  for (const s of data.sites) {
+    sitesById.set(s.id, s);
+    if (s.apn) prepareLot(s);
+  }
   for (const p of data.roads) {
     p.level = [
       "WINDING CREEK RD",

@@ -23,6 +23,11 @@
     "state": "Exterior modeled",
     "apn": "096-630-017-000",
     "address": "155 PAINTED ROCK CT",
+    "scan": {
+      "center": [1618, 1053],
+      "radius": 65,
+      "origin": [1600, 1050]
+    },
     "camera": [
       43,
       20,
@@ -43,6 +48,11 @@
     "state": "Exterior modeled",
     "apn": "096-230-036-000",
     "address": "3041 RIVER RD",
+    "scan": {
+      "center": [1810, 384],
+      "radius": 90,
+      "origin": [1800, 380]
+    },
     "camera": [
       41,
       16,

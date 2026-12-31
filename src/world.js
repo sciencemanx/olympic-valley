@@ -262,16 +262,16 @@ export async function estimates(scene, world, refined) {
   scene.add(buildings, trees);
   return { buildings, trees, reports, peaks, tops, sides };
 }
-export async function scan(key) {
-  const data = await binary(key, Int16Array);
+export async function scan(site) {
+  const [east, north, up = 0] = site.scan.origin ?? site.scan.center;
+  const data = await binary(site.id, Int16Array);
   const arr = new Float32Array((data.length / 4) * 3),
     colors = new Float32Array(arr.length);
-  const site = key === "painted",
-    c = new T.Color();
+  const c = new T.Color();
   for (let i = 0, j = 0; i < data.length; i += 4, j += 3) {
-    arr[j] = (site ? 1600 : 1800) + data[i] * 0.01;
-    arr[j + 1] = data[i + 2] * 0.01;
-    arr[j + 2] = -(site ? 1050 : 380) - data[i + 1] * 0.01;
+    arr[j] = east + data[i] * 0.01;
+    arr[j + 1] = up + data[i + 2] * 0.01;
+    arr[j + 2] = -north - data[i + 1] * 0.01;
     const h = data[i + 3] * 0.01;
     c.setHSL(
       0.54 - Math.min(1, h / 12) * 0.49,

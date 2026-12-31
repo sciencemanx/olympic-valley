@@ -11,7 +11,10 @@ const reports = json("buildings"),
 const authored = new Set(
   json("map")
     .sites.filter((r) => r.apn)
-    .map((r) => json("lot/" + r.apn + "/model").object),
+    // A survey can be staged with a null manifest before its lot is published.
+    .map((r) => json("lot/" + r.apn + "/model"))
+    .filter(Boolean)
+    .map((model) => model.object),
 );
 const source = new T.BufferGeometry();
 for (const [key, name, Type] of [

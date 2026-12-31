@@ -6,6 +6,7 @@ from pathlib import Path
 import laspy
 import numpy as np
 from geo import CACHE, OUT, RAW, E, N, Z, grade
+from mapdata import queue
 from pyproj import Transformer
 
 # Half-metre cells in the settlement crop. Unclassified is not a building label.
@@ -18,7 +19,8 @@ def prepare():
     transformer = Transformer.from_crs(3857, 26910, always_xy=True)
     upper = np.zeros((H, W), dtype="f4")
     lower = np.full((H, W), np.inf, dtype="f4")
-    parts = {"painted": [], "seven": []}
+    scans = {s["id"]: s["scan"] for s in queue() if "scan" in s}
+    parts = {key: [] for key in scans}
     check = []
     count = 0
     for i, (key, number) in enumerate(nodes.items()):
@@ -41,11 +43,10 @@ def prepare():
             np.asarray(las.return_number) == np.asarray(las.number_of_returns)
         )
         np.minimum.at(lower, (row[last], col[last]), z[last])
-        for site, cx, cy, r in [
-            ("painted", 741618, 4344053, 65),
-            ("seven", 741810, 4343384, 90),
-        ]:
-            take = inside & (abs(x - cx) < r) & (abs(y - cy) < r)
+        for site, scan in scans.items():
+            east, north = scan["center"]
+            r = scan["radius"]
+            take = inside & (abs(x - (E + east)) < r) & (abs(y - (N + north)) < r)
             if take.any():
                 xx, yy, zz = [v[take] for v in (x, y, z)]
                 dz = zz - grade(xx, yy)
@@ -62,19 +63,21 @@ def prepare():
         "groundAbs95": round(float(np.percentile(np.abs(check), 95)), 3),
     }
     for key, packets in parts.items():
+        if not any(len(p) for p in packets):
+            raise ValueError(f"No settlement LiDAR returns in scan window for {key}")
         pts = np.concatenate(packets)
         stats[key] = len(pts)
-        # fixed spatial origins, cm shorts, 4th channel is height above the DEM
-        origin = np.array(
-            [
-                1600 if key == "painted" else 1800,
-                1050 if key == "painted" else 380,
-                0,
-                0,
-            ]
-        )
+        # Signed centimetres from a local origin. The optional third component
+        # handles higher elevations. The fourth channel is height above the DEM.
+        scan = scans[key]
+        offset = scan.get("origin", scan["center"])
+        origin = np.zeros(4)
+        origin[: len(offset)] = offset
         q = np.rint((pts - origin) * 100)
-        assert np.abs(q).max() < 32767
+        if np.abs(q).max() >= 32767:
+            raise ValueError(
+                f"Adjust scan origin or radius for {key} to fit signed centimetres"
+            )
         q.astype("<i2").tofile(OUT / (key + ".bin"))
     np.save(CACHE / "upper", upper)
     np.save(CACHE / "lower", lower)

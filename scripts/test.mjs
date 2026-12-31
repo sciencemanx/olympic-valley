@@ -10,6 +10,7 @@ for (const check of [
   "understory",
   "terrain",
   "snow",
+  "lotMaterials",
   "lotSnow",
   "shellSnow",
   "signals",
@@ -23,10 +24,14 @@ const bytes = (file) => statSync("dist/" + file + ".bin").size;
 const map = read("dist/map.json"),
   est = read("dist/estimates.json"),
   terrain = read("dist/terrain.json");
-assert.deepEqual(
-  map.sites.map((s) => s.id),
-  ["winding", "painted", "seven", "entrance", "olympic", "valley"],
-);
+const queue = read("surveys/queue.json"),
+  ids = map.sites.map((s) => s.id),
+  original = ["winding", "painted", "seven", "entrance", "olympic", "valley"],
+  originalLots = new Set(["painted", "seven"]);
+assert.deepEqual(ids, queue.map((s) => s.id));
+assert.equal(new Set(ids).size, ids.length);
+assert.deepEqual(ids.filter((id) => original.includes(id)), original);
+for (const id of originalLots) assert(map.sites.find((s) => s.id === id)?.scan);
 assert.deepEqual(est, read("surveys/measurements.json"));
 assert.deepEqual(read("dist/network.json"), read("surveys/network.json"));
 assert.equal(bytes("trees"), est.peaks * 20);
@@ -87,11 +92,24 @@ for (const s of map.sites.filter(
     assert.equal(sha(base + "." + ext), r.inputs[ext]);
   assert.deepEqual(evidence[s.id].dossier, read(base + ".json"));
 }
+const owners = read("surveys/owners.json").lot;
+const authored = new Set();
 for (const s of map.sites.filter((s) => s.apn)) {
   const lot = read("dist/lot/" + s.apn + ".json");
   assert.equal(lot.apn, s.apn);
+  assert.equal(owners[s.apn].site, s.id);
+  assert.equal(owners[s.apn].object, lot.object);
+  assert(!authored.has(lot.object), "Duplicate footprint " + lot.object);
+  authored.add(lot.object);
+  // Every detailed lot replaces its own existing roof and wall ranges.
+  // The release's priority sample is a subset of the full survey.
+  assert(ranges[lot.object] && reports.some((r) => r.id === lot.object));
+  if (originalLots.has(s.id))
+    assert(est.priority.some((r) => r.id === lot.object));
   const dir = "dist/lot/" + s.apn + "/",
     model = read(dir + "model.json");
+  assert(model, "Unpublished lot " + s.apn);
+  assert.equal(model.apn, s.apn);
   assert.equal(model.object, lot.object);
   assert.deepEqual(
     model.levels.map((l) => l.distance),
@@ -101,8 +119,11 @@ for (const s of map.sites.filter((s) => s.apn)) {
     assert.equal(sha(dir + l.file), l.sha256);
     assert.equal(statSync(dir + l.file).size, l.bytes);
   }
-  assert(est.priority.some((r) => r.id === lot.object));
-  assert.equal(bytes(s.id), est[s.id] * 8);
+  assert.deepEqual(s.scan, queue.find((q) => q.id === s.id).scan);
+  if (s.scan) {
+    assert(est[s.id] > 0);
+    assert.equal(bytes(s.id), est[s.id] * 8);
+  }
 }
 // Two independently transformed panels use the same red face material.
 // A merge keyed only on material loses the diagonal on the highway sign.
@@ -269,12 +290,17 @@ try {
       await settle();
     }
     if (s.apn) {
-      for (const [level, steps] of [
-        [1, 3],
-        [2, 2],
-        [3, 2],
-      ]) {
-        for (let i = 0; i < steps; i++) {
+      // Keep the original orbits and choose distances inside each LOD
+      // band for other lots, whose home cameras may be closer or farther.
+      const steps = originalLots.has(s.id)
+        ? [3, 5, 7]
+        : [300, 800, 2100].map((distance) =>
+            Math.round(Math.log(distance / (s.camera?.[0] ?? 43)) / Math.log(1.7)),
+          );
+      let zoom = 0;
+      for (const [index, target] of steps.entries()) {
+        const level = index + 1;
+        for (; zoom < target; zoom++) {
           await click("#minus");
           await settle();
         }
@@ -290,12 +316,15 @@ try {
       await click('#inspector button:has-text("Site trace")');
       await capture(s.id + "-trace");
       await click('#inspector button:has-text("Hide trace")');
-      const loaded = p.waitForResponse(url + s.id + ".bin");
-      await click('#inspector button:has-text("View LiDAR")');
-      await loaded;
-      await p.waitForFunction(() => document.body.dataset.scan === "ready");
-      await capture(s.id + "-cloud");
-      await click('#inspector button:has-text("Exit LiDAR")');
+      const lidar = '#inspector button:has-text("View LiDAR")';
+      if (s.scan) {
+        const loaded = p.waitForResponse(url + s.id + ".bin");
+        await click(lidar);
+        await loaded;
+        await p.waitForFunction(() => document.body.dataset.scan === "ready");
+        await capture(s.id + "-cloud");
+        await click('#inspector button:has-text("Exit LiDAR")');
+      } else assert.equal(await p.locator(lidar).count(), 0);
     }
     if (["winding", "painted", "olympic"].includes(s.id)) {
       const slider = p.locator("#inspector input[type=range]");
@@ -463,7 +492,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "Verified six stops, evidence, two scans, three profiles, toggles, picking, orbit, deep links and mobile layout.",
+    `Verified ${map.sites.length} stops, evidence, ${map.sites.filter((s) => s.scan).length} scans, three profiles, toggles, picking, orbit, deep links and mobile layout.`,
   );
 } finally {
   await browser.close();

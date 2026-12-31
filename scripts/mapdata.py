@@ -1,6 +1,8 @@
 """Publish the county base survey separately from authored streets and lots."""
 
 import json
+import math
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -9,8 +11,48 @@ from geo import Z, bounds, features, grade, local, rings, write
 from pyproj import Transformer
 
 
-def publish():
+def queue():
+    """IDs also name survey packets, viewer state, URL prefixes and scan files."""
     sites = json.loads(Path("surveys/queue.json").read_text())
+    ids = set()
+    apns = set()
+    reserved = {
+        "homes", "frontage", "court", "scan", "ready", "snow", "entries", "garages",
+    }
+    for s in sites:
+        key = s["id"]
+        if not re.fullmatch("[a-z][a-z0-9]*", key) or key in ids or key in reserved:
+            raise ValueError(f"Invalid, reserved or duplicate stop ID: {key}")
+        ids.add(key)
+        for name in ("aim", "camera"):
+            if name in s and (len(s[name]) != 3 or not all(map(math.isfinite, s[name]))):
+                raise ValueError(f"Invalid {name} for {key}")
+        if "apn" in s:
+            if s["apn"] in apns:
+                raise ValueError(f"Duplicate detailed parcel: {s['apn']}")
+            apns.add(s["apn"])
+        if "scan" in s:
+            # Prevent a scan from replacing a terrain/context buffer or statistic.
+            if "apn" not in s or key in {
+                "base", "tops", "sides", "facade", "trees", "peaks", "nodes", "returns",
+                "cropped", "buildings", "footprints", "excluded", "methods", "priority",
+            }:
+                raise ValueError(f"Invalid scan ID: {key}")
+            scan = s["scan"]
+            center = scan["center"]
+            origin = scan.get("origin", center)
+            if not (
+                len(center) == 2
+                and len(origin) in (2, 3)
+                and scan["radius"] > 0
+                and all(math.isfinite(v) for v in [*center, *origin, scan["radius"]])
+            ):
+                raise ValueError(f"Invalid scan window for {key}")
+    return sites
+
+
+def publish():
+    sites = queue()
     known = {s["apn"]: s for s in sites if "apn" in s}
     parcels = []
     for f in features("parcels"):
@@ -87,7 +129,8 @@ def publish():
     merged = {n: sh.line_merge(sh.union_all(p)) for n, p in lines.items()}
     main = "OLYMPIC VALLEY RD"
     wind = "WINDING CREEK RD"
-    assert sh.Point(sites[3]["focus"]).equals(
+    entrance = next(s for s in sites if s["id"] == "entrance")
+    assert sh.Point(entrance["focus"]).equals(
         merged[main].intersection(merged["RIVER RD"])
     )
     assert len(lines[main]) == 14 and abs(merged[main].length - 3773.93) < 0.1

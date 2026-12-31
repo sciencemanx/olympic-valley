@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Model viewer · Olympic Valley</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="importmap">
+      { "imports": { "three": "/three.module.js" } }
+    </script>
+    <script type="module">
+      import("/viewer.js").catch((error) => {
+        document.querySelector("#status").textContent =
+          "Could not open the viewer. Check WebGL 2 support and the local server.";
+        console.error(error);
+      });
+    </script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 48 38" aria-hidden="true">
+          <path
+            d="M2 33 18 5l7 12 6-10 15 26zM4 32 18 17l6 7 7-9 13 17M10 33l8-8 6 6 7-7 9 9"
+          />
+        </svg>
+        <b>Olympic Valley</b><span>Model viewer</span>
+      </div>
+      <nav aria-label="Model">
+        <button
+          data-model="painted"
+          aria-pressed="true"
+          title="155 Painted Rock Ct · APN 096-630-017-000"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 11 12 3l10 8M5 9v12h14V9m-9 12v-7h4v7" />
+          </svg>
+          Painted Rock
+        </button>
+        <button
+          data-model="seven"
+          aria-pressed="false"
+          title="7-Eleven · APN 096-230-036-000"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3 10V7l2-4h14l2 4v3c0 3-6 3-6-1 0 4-6 4-6 0 0 4-6 4-6 1ZM5 12v9h14v-9m-9 9v-6h4v6M3 7h18"
+            />
+          </svg>
+          7-Eleven
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section class="stage" aria-label="3D viewer">
+        <canvas
+          tabindex="0"
+          aria-label="Drag to orbit, scroll to zoom, right-drag to pan. Click a surface to inspect its finish."
+        ></canvas>
+        <svg id="compass" viewBox="-26 -26 52 52" aria-hidden="true">
+          <circle r="17" />
+          <path d="M0 -10 4 9 0 5 -4 9Z" />
+          <text y="-20" text-anchor="middle">N</text>
+        </svg>
+        <div id="tools">
+          <button title="Zoom in" aria-label="Zoom in" id="closer">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12h14M12 5v14" />
+            </svg>
+          </button>
+          <button title="Zoom out" aria-label="Zoom out" id="farther">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12h14" />
+            </svg>
+          </button>
+          <button title="Fit entire site" aria-label="Fit entire site" id="fit">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" />
+            </svg>
+          </button>
+        </div>
+        <div id="views" role="group" aria-label="View">
+          <button data-view="front">Front</button>
+          <button data-view="rear">Rear</button>
+          <button data-view="above">Top</button>
+        </div>
+        <p id="status" role="status">Preparing model…</p>
+      </section>
+      <aside>
+        <div class="identity" aria-live="polite">
+          <div class="kicker">Olympic Valley, CA</div>
+          <h1 id="address"></h1>
+          <p id="apn"></p>
+        </div>
+        <section>
+          <div class="row">
+            <h2>Detail level</h2>
+            <span id="detail"></span>
+          </div>
+          <div id="levels" role="group" aria-label="Detail level">
+            <button data-lod="0">LOD 0</button
+            ><button data-lod="1">LOD 1</button>
+            <button data-lod="2">LOD 2</button
+            ><button data-lod="3">LOD 3</button>
+          </div>
+          <p id="stats"></p>
+        </section>
+        <section>
+          <div class="row">
+            <label for="sun">Sun direction</label
+            ><output for="sun" id="degrees"></output>
+          </div>
+          <input id="sun" type="range" min="0" max="360" value="157" step="1" />
+          <div class="row axis" aria-hidden="true">
+            <span>N</span><span>E</span><span>S</span><span>W</span
+            ><span>N</span>
+          </div>
+        </section>
+        <section>
+          <label for="finish">Finish inspector</label>
+          <select id="finish"></select>
+          <p id="properties" aria-live="polite"></p>
+        </section>
+        <footer>
+          <p>
+            Illustrative ground slope. Surrounding buildings and roads are
+            omitted.
+          </p>
+          <p class="hint">Drag to orbit · Scroll to zoom · Right-drag to pan</p>
+        </footer>
+      </aside>
+    </main>
+    <noscript>Enable JavaScript to open the 3D viewer.</noscript>
+  </body>
+</html>

@@ -1,0 +1,399 @@
+:root {
+  --ink: #24352f;
+  --muted: #63726c;
+  --green: #235d4f;
+  --line: #dce1db;
+  --paper: #fbfcfa;
+  font:
+    14px/1.45 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  accent-color: var(--green);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-weight: 550;
+}
+button:hover {
+  color: var(--green);
+  background: #e7efea;
+}
+:focus-visible {
+  outline: 2px solid #42826e;
+  outline-offset: 2px;
+}
+svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+header,
+.brand,
+nav,
+.row {
+  display: flex;
+  align-items: center;
+}
+header,
+.row {
+  justify-content: space-between;
+}
+header {
+  height: 68px;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  gap: 10px;
+}
+.brand svg {
+  width: 36px;
+  height: 28px;
+  color: var(--green);
+  stroke-width: 2.3;
+}
+.brand b {
+  font-size: 19px;
+  letter-spacing: -0.65px;
+}
+.brand span {
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+  margin-left: 8px;
+}
+.brand span,
+.kicker,
+.axis {
+  text-transform: uppercase;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  color: var(--muted);
+}
+nav {
+  height: 100%;
+  gap: 22px;
+}
+nav button {
+  padding: 0 5px;
+  height: 100%;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+  border-top: 3px solid transparent;
+}
+nav button[aria-pressed="true"] {
+  border-bottom-color: var(--green);
+  color: var(--green);
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  height: calc(100dvh - 68px);
+}
+.stage {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 48% 46%, #f6f7f3, #e4e9e5);
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+canvas:active {
+  cursor: grabbing;
+}
+canvas:focus-visible {
+  outline-offset: -3px;
+}
+#compass {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  width: 64px;
+  height: 64px;
+  stroke-width: 0.7;
+  pointer-events: none;
+  color: var(--green);
+  overflow: visible;
+}
+#compass path,
+#compass text {
+  fill: currentColor;
+  stroke: none;
+  font: bold 8px sans-serif;
+}
+#tools,
+#views {
+  position: absolute;
+  display: flex;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid #d4dad4;
+  background: #fffffff2;
+  box-shadow: 0 2px 5px #22332c0c;
+}
+#tools {
+  top: 24px;
+  right: 24px;
+  flex-direction: column;
+}
+#tools button {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+}
+#views {
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#views button {
+  border-radius: 6px;
+  padding: 7px 20px;
+  font-size: 13px;
+}
+#views button[aria-pressed="true"] {
+  color: #184639;
+  background: #deeae3;
+}
+#status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 12px 18px;
+  background: var(--paper);
+  border-radius: 8px;
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  padding: 0 28px;
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+}
+aside section,
+.identity {
+  border-bottom: 1px solid var(--line);
+  padding: 24px 0;
+}
+.identity {
+  padding-top: 34px;
+}
+h1 {
+  font:
+    normal 29px/1.15 Georgia,
+    serif;
+  margin: 8px 0;
+  letter-spacing: -0.9px;
+}
+p,
+output,
+.row span {
+  color: var(--muted);
+  font-size: 13px;
+}
+#apn {
+  font:
+    12px ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+}
+h2,
+label {
+  font-size: 14px;
+  font-weight: 600;
+}
+#levels {
+  display: flex;
+  gap: 4px;
+  margin: 13px 0 10px;
+}
+#levels button,
+select {
+  border: 1px solid #ccd5ce;
+  border-radius: 6px;
+}
+#levels button {
+  flex: 1;
+  font-size: 12px;
+  height: 36px;
+  white-space: nowrap;
+}
+#levels button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+  border-color: var(--green);
+}
+#sun {
+  width: 100%;
+  margin: 12px 0 0;
+  height: 16px;
+}
+.axis {
+  padding: 0 3px;
+}
+.axis span {
+  font-size: 10px;
+}
+select {
+  width: 100%;
+  height: 38px;
+  background: white;
+  padding: 0 8px;
+  margin: 12px 0 9px;
+}
+#properties {
+  min-height: 38px;
+}
+footer {
+  padding: 22px 0 24px;
+  margin-top: auto;
+}
+.hint {
+  font-size: 11px;
+  margin-top: 10px;
+}
+@media (max-height: 790px) and (min-width: 831px) {
+  aside section,
+  .identity,
+  footer {
+    padding: 17px 0;
+  }
+}
+@media (max-width: 830px) {
+  header {
+    height: 58px;
+    padding: 0 16px;
+  }
+  .brand span {
+    display: none;
+  }
+  .brand {
+    gap: 6px;
+  }
+  .brand svg {
+    width: 27px;
+  }
+  .brand b {
+    font-size: 16px;
+  }
+  nav {
+    gap: 10px;
+  }
+  nav button {
+    font-size: 13px;
+  }
+  main {
+    display: block;
+    height: auto;
+  }
+  .stage {
+    height: clamp(330px, 53dvh, 580px);
+  }
+  aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 24px;
+    padding: 0 20px;
+    border: 0;
+  }
+  aside section,
+  .identity {
+    padding: 16px 0;
+  }
+  .identity,
+  aside section:last-of-type,
+  footer {
+    grid-column: 1/-1;
+  }
+  .identity {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .kicker {
+    display: none;
+  }
+  h1 {
+    font-size: 24px;
+    margin: 0;
+  }
+  #tools {
+    right: 10px;
+    top: 10px;
+  }
+  #compass {
+    left: 8px;
+    top: 8px;
+    width: 52px;
+    height: 52px;
+  }
+  #views {
+    bottom: 12px;
+  }
+  .hint {
+    display: none;
+  }
+}
+@media (max-width: 570px) {
+  nav svg {
+    display: none;
+  }
+  aside {
+    display: block;
+  }
+  .axis {
+    display: none;
+  }
+  #apn {
+    font-size: 11px;
+  }
+  #properties {
+    min-height: 0;
+  }
+  #levels button {
+    height: 39px;
+  }
+}
+@media (max-width: 365px) {
+  .brand svg {
+    display: none;
+  }
+}

@@ -2,30 +2,38 @@
 // Model the photographed frontage. Later permits do not identify this roof.
 // Coordinates in helpers are local east, north, NAVD88 minus 1800 metres.
 import * as T from "three";
+import { lotMaterial } from "./materials.mjs";
 
 export function build({ grade, lod }) {
   const lot = new T.Group();
-  const layer = (name) => {
+  // Plain palette entries inherit the layer's finish. Tag exceptions where
+  // the part is modeled, so e.g. graphics and glass can share a tint.
+  const layerKinds = new Map();
+  const layer = (name, kind, parent = lot) => {
     const group = new T.Group();
     group.name = name;
-    lot.add(group);
+    layerKinds.set(group, kind);
+    parent.add(group);
     return group;
   };
-  const shell = layer("Store"),
-    roof = layer("Hip roof"),
-    face = layer("Shopfront"),
-    signs = layer("Store signs"),
-    yard = layer("Frontage"),
-    stock = layer("Photographed fixtures");
+  const shell = layer("Store", "wood"),
+    roof = layer("Hip roof", "roof"),
+    face = layer("Shopfront", "paintedWood"),
+    signs = layer("Store signs", "paint"),
+    yard = layer("Frontage", "concrete"),
+    stock = layer("Photographed fixtures", "matte");
   const materials = new Map(),
     cube = new T.BoxGeometry();
-  const material = (color) => {
-    if (!materials.has(color))
-      materials.set(color, new T.MeshStandardMaterial({ color, side: T.DoubleSide }));
-    return materials.get(color);
+  const finish = (kind, color) => {
+    const key = kind + "/" + color;
+    if (!materials.has(key)) materials.set(key, lotMaterial(kind, color));
+    return materials.get(key);
   };
-  function mesh(group, g, color) {
-    const m = new T.Mesh(g, material(color));
+  const metal = (c) => finish("metal", c);
+  const paintedMetal = (c) => finish("paintedMetal", c);
+  const material = (group, c) => (c.isMaterial ? c : finish(layerKinds.get(group), c));
+  function mesh(group, g, c) {
+    const m = new T.Mesh(g, material(group, c));
     group.add(m);
     return m;
   }
@@ -44,12 +52,13 @@ export function build({ grade, lod }) {
     m.position.copy(center);
     m.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), end.sub(start).normalize());
   }
-  // Batch flat surfaces by color. Kept separate from closed structural volumes.
+  // Batch flat surfaces by finish and tint, separate from closed volumes.
   const batches = new Map();
   function quad(group, c, a, b, d, e) {
     // Panels with the same color can have different world transforms.
-    const key = group.id + "/" + c;
-    if (!batches.has(key)) batches.set(key, { group, c, p: [] });
+    const mat = material(group, c);
+    const key = group.id + "/" + mat.id;
+    if (!batches.has(key)) batches.set(key, { group, c: mat, p: [] });
     const { p } = batches.get(key);
     // Hip tips and 7 glyph sections terminate in triangles.
     for (const [u, w] of [
@@ -73,10 +82,10 @@ export function build({ grade, lod }) {
   const shade = (c, k) => new T.Color(c).multiplyScalar(k).getHex();
   // Small applied graphics and contrast in opaque glazing. Work on planes
   // instead of building a pile of overlapping boxes for each printed mark.
-  function patch(group, c, x, y, z, w, h) {
+  function patch(group, c, x, y, z, w, h, kind = "paint") {
     quad(
       group,
-      c,
+      finish(kind, c),
       [x - w / 2, y, z - h / 2],
       [x + w / 2, y, z - h / 2],
       [x + w / 2, y, z + h / 2],
@@ -88,13 +97,13 @@ export function build({ grade, lod }) {
     m.position.set(x, z, -y);
     return m;
   }
-  const trim = 0x49332b,
+  const trim = finish("paintedWood", 0x49332b),
     cedar = 0x664537,
     deep = 0x352920,
-    concrete = 0xb9b0a0;
-  const frame = 0x171d21,
-    bronze = 0x303639,
-    silver = 0xa5a79f;
+    concrete = finish("concrete", 0xb9b0a0);
+  const frame = paintedMetal(0x171d21),
+    bronze = metal(0x303639),
+    silver = metal(0xa5a79f);
   const floor = 62.16,
     front = 404.8,
     back = 416.18,
@@ -104,7 +113,7 @@ export function build({ grade, lod }) {
   const walls = (x1, x2, y1, y2, z) => {
     let base = floor;
     for (const x of [x1, x2]) for (const y of [y1, y2]) base = Math.min(base, grade(x, y) - 0.6);
-    box(shell, 0x857e71, (x1 + x2) / 2, (y1 + y2) / 2, (base + floor) / 2, x2 - x1, y2 - y1, floor - base);
+    box(shell, finish("concrete", 0x857e71), (x1 + x2) / 2, (y1 + y2) / 2, (base + floor) / 2, x2 - x1, y2 - y1, floor - base);
     box(shell, cedar, (x1 + x2) / 2, (y1 + y2) / 2, (floor + z) / 2, x2 - x1, y2 - y1, z - floor);
   };
   walls(west, east, front, back, 65.96);
@@ -172,7 +181,7 @@ export function build({ grade, lod }) {
         }
       }
     }
-    if (lod < 2) quad(roof, deep, ...[a, b, c, d].map(([x, y, z]) => [x, y, z - 0.12]));
+    if (lod < 2) quad(roof, finish("wood", deep), ...[a, b, c, d].map(([x, y, z]) => [x, y, z - 0.12]));
   }
   plane(sw, se, B, A);
   plane(se, ne, B, B);
@@ -191,7 +200,7 @@ export function build({ grade, lod }) {
   ]) {
     const down = ([x, y, z]) => [x, y, z - 0.21];
     quad(roof, trim, a, b, down(b), down(a));
-    if (lod <= 1) rail(roof, deep, a, b, 0.065);
+    if (lod <= 1) rail(roof, paintedMetal(deep), a, b, 0.065);
   }
   if (lod <= 1)
     for (const [a, b] of [
@@ -224,14 +233,14 @@ export function build({ grade, lod }) {
         ])
           box(face, 0x47342d, x, 403.22, z, 0.016, 0.024, h);
         // Short metal clips at the upper frame, below the drip edge.
-        box(face, 0x84695a, x - 0.012, 403.19, 65.66, 0.042, 0.063, 0.174);
-        if (i % 2) box(face, 0x54342d, x, 403.274, 65.28, 0.009, 0.04, 0.76);
+        box(face, metal(0x84695a), x - 0.012, 403.19, 65.66, 0.042, 0.063, 0.174);
+        if (i % 2) box(face, paintedMetal(0x54342d), x, 403.274, 65.28, 0.009, 0.04, 0.76);
       }
       for (const x of [1810.61, 1832.99])
         for (let i = 0; i < 7; i++)
           box(
             face,
-            choose([0x604135, 0x664436, 0x614234]),
+            finish("wood", choose([0x604135, 0x664436, 0x614234])),
             x,
             404.208,
             64.878 + i * 0.152,
@@ -372,7 +381,7 @@ export function build({ grade, lod }) {
             b = (t - v) * k;
           quad(
             group,
-            c,
+            finish("paint", c),
             [u - b - a * 0.35, y, v + a - b * 0.35],
             [u + b - a * 0.35, y, v - a - b * 0.35],
             [s + b + a * 0.35, y, t - a + b * 0.35],
@@ -385,13 +394,11 @@ export function build({ grade, lod }) {
   // Model panel placement by photographed wall and fascia. The highway
   // freestanding sign awaits a surveyed position and is intentionally omitted.
   function logo(x, y, z, size, rot = 0) {
-    const panel = new T.Group();
-    panel.name = rot ? "Highway sign" : "Fascia sign";
-    signs.add(panel);
+    const panel = layer(rot ? "Highway sign" : "Fascia sign", "paint", signs);
     panel.position.set(x, z, -y);
     panel.rotation.y = rot;
     panel.scale.setScalar(size);
-    box(panel, deep, 0, 0, 0, 1.133, 0.145, 1.113);
+    box(panel, paintedMetal(deep), 0, 0, 0, 1.133, 0.145, 1.113);
     box(panel, 0xfffdf7, 0, -0.087, 0, 0.94, 0.048, 0.965);
     box(panel, 0xf47710, -0.107, -0.123, 0.312, 0.476, 0.02, 0.2);
     const stroke = [
@@ -486,10 +493,12 @@ export function build({ grade, lod }) {
   if (lod < 3) {
     box(face, frame, (glassL + glassR) / 2, 404.755, 63.426, glassR - glassL, 0.148, 2.536);
     const glassY = 404.653;
-    const pane = (c, x, z, w, h, offset = 0) => patch(face, c, x, glassY - offset, z, w, h);
+    const pane = (c, x, z, w, h, offset = 0, kind = "glass") =>
+      patch(face, c, x, glassY - offset, z, w, h, kind);
     function sticker(x, z, w, h, c, back = 0xdddcd1) {
       // Paper colors only. Offers and notices in the two photos differ.
-      const mark = (t, u, v, s, b, k) => pane(t, x + u * w, z + v * h, w * s, h * b, 0.047 + k * 0.004);
+      const mark = (t, u, v, s, b, k) =>
+        pane(t, x + u * w, z + v * h, w * s, h * b, 0.047 + k * 0.004, "matte");
       mark(back, 0, 0, 1, 1, 0);
       mark(c, 0, -0.203, 0.93, 0.54, 1);
       mark(0x27363b, -0.098, 0.302, 0.632, 0.084, 1);
@@ -517,7 +526,7 @@ export function build({ grade, lod }) {
             const row = (t) => 63.877 + j * 0.149 + 0.042 * Math.sin(1.76 * t) + 0.037 * Math.cos(5.91 * t);
             const points = 17;
             let low = row(x - w / 2);
-            const c = choose(j ? [0x505a60, 0x475962, 0x576069] : [0x3d4b50, 0x36454e, 0x394653]);
+            const c = finish("glass", choose(j ? [0x505a60, 0x475962, 0x576069] : [0x3d4b50, 0x36454e, 0x394653]));
             for (let k = 0; k < points; k++) {
               const p = k / points,
                 q = (k + 1) / points;
@@ -538,7 +547,7 @@ export function build({ grade, lod }) {
               v = x + w / 2;
             quad(
               face,
-              0x1a262a,
+              finish("glass", 0x1a262a),
               [u, 404.639, 64.325],
               [v, 404.639, 64.395],
               [v, 404.639, 64.54],
@@ -554,10 +563,10 @@ export function build({ grade, lod }) {
             const side = i ? -1 : 1,
               hx = x + side * 0.339;
             box(face, bronze, x, 404.593, 62.275, step - 0.043, 0.099, 0.178);
-            box(face, 0x202020, x, 404.531, 62.196, step - 0.043, 0.013, 0.032);
+            box(face, finish("matte", 0x202020), x, 404.531, 62.196, step - 0.043, 0.013, 0.032);
             box(face, silver, hx, 404.478, 63.179, 0.022, 0.022, 0.214);
             for (const z of [63.072, 63.286]) box(face, silver, hx, 404.511, z, 0.026, 0.089, 0.022);
-            box(face, 0x2c2922, hx - side * 0.107, 404.531, 63.12, 0.075, 0.018, 0.081);
+            box(face, metal(0x2c2922), hx - side * 0.107, 404.531, 63.12, 0.075, 0.018, 0.081);
             patch(face, 0xf2ede3, hx - side * 0.107, 404.519, 63.12, 0.048, 0.047);
             sticker(x, 63.551, 0.548, 0.52, i ? 0x52685b : 0x576446, i ? 0x969ca0 : 0xbacdd3);
             if (!i) sticker(x, 62.607, 0.56, 0.401, 0x823b34);
@@ -572,7 +581,7 @@ export function build({ grade, lod }) {
             for (let j = 0; j < n; j++)
               box(
                 face,
-                choose(wood),
+                finish("wood", choose(wood)),
                 x + w * ((j + 0.5) / n - 0.5),
                 404.567,
                 62.413,
@@ -586,7 +595,7 @@ export function build({ grade, lod }) {
               [63.143, 0x1b4437, 0.034],
               [63.093, 0x91312f, 0.021],
             ])
-              pane(c, x, z, w, t, t > 0.1 ? 0.021 : 0.025);
+              pane(c, x, z, w, t, t > 0.1 ? 0.021 : 0.025, "paint");
             if (a > door && i < 3) sticker(x, 63.975, 0.628, 0.874, [0x568344, 0x50793e, 0x47606a][i]);
             if (a > door && i === count - 1) sticker(x, 63.938, 0.422, 0.498, 0xa73030, 0x9f2520);
           }
@@ -597,11 +606,11 @@ export function build({ grade, lod }) {
     glazing(door - 0.962, door + 0.962, 2, true);
     glazing(door + 0.973, glassR - 0.032, 8);
     if (lod === 0) {
-      box(face, 0x181d1d, door, 404.538, 64.416, 0.338, 0.037, 0.123);
+      box(face, paintedMetal(0x181d1d), door, 404.538, 64.416, 0.338, 0.037, 0.123);
       text(face, "3041", 0xfffced, door, 404.508, 64.416, 0.27, 0.084, 0.126);
-      box(face, 0x747673, door, 404.548, 62.175, 1.969, 0.292, 0.029);
-      box(face, 0x413e3a, door, 404.061, 62.171, 1.882, 0.701, 0.018);
-      for (let j = 0; j < 19; j++) box(face, 0x292c2f, door, 403.74 + 0.034 * j, 62.183, 1.855, 0.013, 0.006);
+      box(face, metal(0x747673), door, 404.548, 62.175, 1.969, 0.292, 0.029);
+      box(face, finish("matte", 0x413e3a), door, 404.061, 62.171, 1.882, 0.701, 0.018);
+      for (let j = 0; j < 19; j++) box(face, finish("matte", 0x292c2f), door, 403.74 + 0.034 * j, 62.183, 1.855, 0.013, 0.006);
       // Notices on the shingle piers. Wording is deliberately omitted.
       for (const [x, z, w, h, c] of [
         [1811.98, 64.39, 0.37, 0.389, 0x662927],
@@ -632,17 +641,17 @@ export function build({ grade, lod }) {
     box(face, 0x59453b, 1832.82, 413.53, 63.269, 0.072, 1.171, 2.185);
     box(face, concrete, 1833.52, 413.53, 61.748, 1.76, 2.44, 0.757);
     box(face, trim, 1833.67, 413.55, 64.865, 2.121, 2.94, 0.168).rotation.z = -0.215;
-    box(face, 0x544c43, 1833.688, 413.55, 64.986, 2.16, 2.99, 0.097).rotation.z = -0.215;
+    box(face, finish("roof", 0x544c43), 1833.688, 413.55, 64.986, 2.16, 2.99, 0.097).rotation.z = -0.215;
     if (lod === 0) {
       // Trim and threshold complete the covered opening. No claim about
       // door swing, access or a route around the back of the shop.
-      box(face, 0x5a4c43, 1832.86, 413.53, 62.155, 0.363, 1.276, 0.066);
+      box(face, metal(0x5a4c43), 1832.86, 413.53, 62.155, 0.363, 1.276, 0.066);
       box(face, deep, 1832.776, 413.53, 64.428, 0.224, 1.448, 0.127);
-      box(face, 0x514439, 1832.859, 413.53, 62.327, 0.025, 1.164, 0.259);
+      box(face, paintedMetal(0x514439), 1832.859, 413.53, 62.327, 0.025, 1.164, 0.259);
       box(face, 0x453630, 1834.22, 413.55, 64.615, 0.172, 2.746, 0.156);
       box(face, 0x42362f, 1834.724, 413.55, 64.712, 0.078, 3.019, 0.165);
       for (const y of [412.42, 414.68]) {
-        box(face, 0x4f4742, 1834.218, y, 62.218, 0.17, 0.17, 0.191);
+        box(face, metal(0x4f4742), 1834.218, y, 62.218, 0.17, 0.17, 0.191);
         box(face, 0x6b503f, 1833.683, y, 64.812, 2.08, 0.119, 0.151).rotation.z = -0.215;
       }
     }
@@ -656,6 +665,7 @@ export function build({ grade, lod }) {
   // roadway and neighboring buildings. Surface subdivisions track the local DEM.
   if (lod < 3) {
     const surface = (x, y, z) => [x, y, grade(x, y) + z];
+    const asphalt = finish("asphalt", 0x74716c);
     function mat(x0, x1, y0, y1, height, c, step) {
       const cols = Math.ceil((x1 - x0) / step),
         rows = Math.ceil((y1 - y0) / step);
@@ -664,14 +674,14 @@ export function build({ grade, lod }) {
         for (let j = 0; j < rows; j++) {
           // Very slight wear across the forecourt. No inferred cracks.
           const tint =
-            c === 0x74716c && lod === 0
-              ? shade(c, 0.978 + 0.015 * Math.sin(i * 0.43 + j * 0.76) + 0.059 * rand())
+            c === asphalt && lod === 0
+              ? finish("asphalt", shade(c.color, 0.978 + 0.015 * Math.sin(i * 0.43 + j * 0.76) + 0.059 * rand()))
               : c;
           quad(yard, tint, at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
         }
     }
-    mat(1809.95, 1835.64, 395.8, 403.51, 0.039, 0x74716c, lod === 0 ? 0.36 : lod === 2 ? 1.72 : 1);
-    mat(1832.94, 1835.64, 403.51, 411.85, 0.039, 0x74716c, lod === 0 ? 0.36 : lod === 2 ? 1.72 : 1);
+    mat(1809.95, 1835.64, 395.8, 403.51, 0.039, asphalt, lod === 0 ? 0.36 : lod === 2 ? 1.72 : 1);
+    mat(1832.94, 1835.64, 403.51, 411.85, 0.039, asphalt, lod === 0 ? 0.36 : lod === 2 ? 1.72 : 1);
     // Raised sidewalk, with the edge tapering back at the double doors.
     for (const [a, b] of [
       [1810.985, door - 1.235],
@@ -715,8 +725,8 @@ export function build({ grade, lod }) {
     if (lod < 2) {
       // White stripes and blue access aisle, positioned from the two
       // photographs. Their worn endpoints and stall widths are estimates.
-      const paint = 0xcdc8bf,
-        blue = 0x357bb2;
+      const paint = finish("paint", 0xcdc8bf),
+        blue = finish("paint", 0x357bb2);
       for (const x of [1810.99, 1813.53, 1816.24, 1818.97, 1821.38, 1823.75, 1826.11, 1829.39, 1831.98])
         mat(x - 0.048, x + 0.048, 397.83, 402.866, 0.059, paint, 0.7);
       mat(1826.925, 1828.56, 398.59, 399.99, 0.065, blue, 0.49);
@@ -777,11 +787,11 @@ export function build({ grade, lod }) {
       for (const x of [1814.286, 1817.29]) {
         const y = 402.917,
           z = grade(x, y);
-        round(yard, 0x605951, x, y, z + 0.571, 0.049, 0.056, 1.074);
+        round(yard, paintedMetal(0x605951), x, y, z + 0.571, 0.049, 0.056, 1.074);
         if (lod === 0) {
-          round(yard, 0x393433, x, y, z + 0.064, 0.077, 0.086, 0.047);
+          round(yard, paintedMetal(0x393433), x, y, z + 0.064, 0.077, 0.086, 0.047);
           round(yard, silver, x, y, z + 1.082, 0.052, 0.053, 0.059);
-          round(yard, 0xada99a, x, y, z + 1.119, 0.044, 0.05, 0.019);
+          round(yard, metal(0xada99a), x, y, z + 1.119, 0.044, 0.05, 0.019);
         }
       }
     }
@@ -791,25 +801,25 @@ export function build({ grade, lod }) {
     if (lod < 2) {
       const ice = 1814.255,
         kiosk = 1825.34;
-      box(stock, 0xe0e1df, ice, 404.043, 62.946, 1.861, 1.054, 1.572);
-      box(stock, 0xbabeb9, ice, 403.792, 63.873, 0.858, 0.526, 0.301);
-      box(stock, 0x791821, kiosk, 404.148, 63.12, 1.605, 0.919, 1.917);
-      box(stock, 0x9c2630, kiosk, 404.109, 64.103, 1.712, 1.065, 0.242);
-      box(stock, 0xf4f2e9, kiosk, 403.563, 64.178, 1.687, 0.039, 0.104);
+      box(stock, paintedMetal(0xe0e1df), ice, 404.043, 62.946, 1.861, 1.054, 1.572);
+      box(stock, paintedMetal(0xbabeb9), ice, 403.792, 63.873, 0.858, 0.526, 0.301);
+      box(stock, paintedMetal(0x791821), kiosk, 404.148, 63.12, 1.605, 0.919, 1.917);
+      box(stock, paintedMetal(0x9c2630), kiosk, 404.109, 64.103, 1.712, 1.065, 0.242);
+      box(stock, finish("paint", 0xf4f2e9), kiosk, 403.563, 64.178, 1.687, 0.039, 0.104);
       for (const x of [1812.564, 1813.042]) box(stock, 0x155b39, x, 404.073, 63.137, 0.442, 0.633, 1.951);
       for (const x of [1815.983, 1823.38]) box(stock, 0x4b3c34, x, 403.965, 62.737, 0.634, 0.714, 1.129);
       if (lod === 0) {
         // Freezer cabinet, split doors, hinges, latches and raised ICE header.
-        box(stock, 0x525451, ice, 403.495, 62.22, 1.837, 0.052, 0.12);
-        box(stock, 0xf3f4f6, ice, 403.491, 62.335, 1.854, 0.062, 0.16);
+        box(stock, paintedMetal(0x525451), ice, 403.495, 62.22, 1.837, 0.052, 0.12);
+        box(stock, paintedMetal(0xf3f4f6), ice, 403.491, 62.335, 1.854, 0.062, 0.16);
         for (const sign of [-1, 1]) {
           const x = ice + sign * 0.433;
-          box(stock, 0x909693, x, 403.496, 63.068, 0.804, 0.071, 1.114);
-          box(stock, 0xf6f7f6, x, 403.438, 63.068, 0.772, 0.068, 1.091);
+          box(stock, metal(0x909693), x, 403.496, 63.068, 0.804, 0.071, 1.114);
+          box(stock, paintedMetal(0xf6f7f6), x, 403.438, 63.068, 0.772, 0.068, 1.091);
           for (const z of [62.663, 63.476])
             box(stock, silver, x + sign * 0.39, 403.414, z, 0.034, 0.071, 0.123);
-          box(stock, 0xc5c6c0, x - sign * 0.369, 403.373, 63.019, 0.089, 0.059, 0.116);
-          box(stock, 0x656462, x - sign * 0.387, 403.32, 63.016, 0.119, 0.058, 0.033);
+          box(stock, metal(0xc5c6c0), x - sign * 0.369, 403.373, 63.019, 0.089, 0.059, 0.116);
+          box(stock, metal(0x656462), x - sign * 0.387, 403.32, 63.016, 0.119, 0.058, 0.033);
         }
         patch(stock, 0x28559a, ice, 403.517, 63.875, 0.783, 0.234);
         text(stock, "ICE", 0xcc273c, ice, 403.511, 63.873, 0.586, 0.158);
@@ -843,7 +853,7 @@ export function build({ grade, lod }) {
         }
         // Split wood on a black rack. Irregular facets and end-grain.
         const logs = 1817.31;
-        box(stock, 0x261f1a, logs, 404.067, 62.261, 1.774, 0.69, 0.15);
+        box(stock, paintedMetal(0x261f1a), logs, 404.067, 62.261, 1.774, 0.69, 0.15);
         for (const side of [-1, 1]) {
           box(stock, frame, logs + side * 0.869, 404.094, 62.74, 0.042, 0.094, 1.119);
           rail(
@@ -863,7 +873,7 @@ export function build({ grade, lod }) {
               y = 403.761 + rand() * 0.081;
             const log = round(
               stock,
-              choose([0x46362c, 0x57463a, 0x664934, 0x635343]),
+              finish("wood", choose([0x46362c, 0x57463a, 0x664934, 0x635343])),
               x,
               y + 0.286,
               z,
@@ -876,7 +886,7 @@ export function build({ grade, lod }) {
             log.rotation.y = rand();
             const cut = round(
               stock,
-              choose([0xc8b082, 0xbea78b, 0x97806a, 0xdec299]),
+              finish("wood", choose([0xc8b082, 0xbea78b, 0x97806a, 0xdec299])),
               x,
               y - 0.004,
               z,
@@ -890,7 +900,7 @@ export function build({ grade, lod }) {
         }
         // Pallet of blue-wrapped water cases right of the doorway.
         const water = 1822.106;
-        box(stock, 0x956e48, water, 403.888, 62.223, 1.336, 0.797, 0.116);
+        box(stock, finish("wood", 0x956e48), water, 403.888, 62.223, 1.336, 0.797, 0.116);
         for (let j = 0; j < 3; j++)
           for (let i = 0; i < (j === 2 ? 2 : 3); i++) {
             const x = water + (i - 1) * 0.425,
@@ -905,13 +915,13 @@ export function build({ grade, lod }) {
             patch(stock, 0xd5e2e7, x, 403.478, z - 0.011, 0.225, 0.047);
           }
         // Red kiosk. Offset display, side cabinet and framed marquee.
-        box(stock, 0x312627, kiosk, 403.678, 62.205, 1.603, 0.053, 0.072);
-        box(stock, 0x57131d, kiosk - 0.154, 403.641, 63.067, 0.051, 0.113, 1.723);
-        box(stock, 0xa1222e, kiosk + 0.322, 403.579, 63.205, 0.781, 0.255, 1.354);
-        box(stock, 0x371e21, kiosk + 0.322, 403.445, 63.615, 0.639, 0.066, 0.472);
-        box(stock, 0x596a7b, kiosk + 0.322, 403.403, 63.615, 0.551, 0.029, 0.385);
-        box(stock, 0x4b2129, kiosk + 0.322, 403.387, 63.297, 0.416, 0.162, 0.081);
-        box(stock, 0x3a161d, kiosk + 0.322, 403.441, 63.024, 0.432, 0.073, 0.067);
+        box(stock, paintedMetal(0x312627), kiosk, 403.678, 62.205, 1.603, 0.053, 0.072);
+        box(stock, paintedMetal(0x57131d), kiosk - 0.154, 403.641, 63.067, 0.051, 0.113, 1.723);
+        box(stock, paintedMetal(0xa1222e), kiosk + 0.322, 403.579, 63.205, 0.781, 0.255, 1.354);
+        box(stock, paintedMetal(0x371e21), kiosk + 0.322, 403.445, 63.615, 0.639, 0.066, 0.472);
+        box(stock, finish("glass", 0x596a7b), kiosk + 0.322, 403.403, 63.615, 0.551, 0.029, 0.385);
+        box(stock, paintedMetal(0x4b2129), kiosk + 0.322, 403.387, 63.297, 0.416, 0.162, 0.081);
+        box(stock, paintedMetal(0x3a161d), kiosk + 0.322, 403.441, 63.024, 0.432, 0.073, 0.067);
         box(stock, 0xe6d5bd, kiosk - 0.469, 403.66, 63.756, 0.431, 0.075, 0.311);
         for (let i = 0; i < 5; i++)
           patch(stock, 0x93454a, kiosk - 0.469, 403.61, 63.857 - 0.047 * i, 0.342, 0.027);

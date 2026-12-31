@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { streets } from "../src/streets.js";
 import { winding } from "../src/winding.js";
 const read = (k) => JSON.parse(readFileSync("dist/" + k + ".json", "utf8"));
-const { roads } = read("map");
+const { roads, sites } = read("map");
 const terrain = { grade: () => 0 };
 const spine = winding(
   terrain,
@@ -23,9 +23,9 @@ for (const mesh of [other, ...spine.children.slice(0, 2)]) {
   sources.push([g.attributes.position.array, g.index.array, 1]);
 }
 function glb(dir) {
-  const b = readFileSync(
-    "dist/lot/" + dir + "/" + read("lot/" + dir + "/model").levels[0].file,
-  );
+  const model = read("lot/" + dir + "/model");
+  if (!model) return;
+  const b = readFileSync("dist/lot/" + dir + "/" + model.levels[0].file);
   const n = b.readUInt32LE(12),
     g = JSON.parse(b.subarray(20, 20 + n));
   for (const node of g.nodes) {
@@ -45,17 +45,16 @@ function glb(dir) {
       b.byteOffset + 28 + n + (v.byteOffset || 0) + (a.byteOffset || 0),
       a.count * 3,
     );
-    let kind = /roof/i.test(node.name)
+    const layer = node.extras?.lotLayer ?? node.name;
+    const kind = /roof/i.test(layer)
       ? 3
-      : node.name === "Driveway" ||
-          (dir.startsWith("096-230") && node.name === "Frontage")
+      : layer === "Driveway" || layer === "Forecourt"
         ? 2
         : 0;
     if (kind) sources.push([xyz, null, kind]);
   }
 }
-glb("096-630-017-000");
-glb("096-230-036-000");
+for (const site of sites) if (site.apn) glb(site.apn);
 for (const { key, x, y, w, h, step } of JSON.parse(process.argv[2])) {
   const out = new Uint8Array(w * h);
   for (const [xyz, index, kind] of sources) {

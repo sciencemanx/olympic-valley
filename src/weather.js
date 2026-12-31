@@ -1,3 +1,4 @@
+import { applyExteriorLight } from "./exteriorLight.js";
 import {
   trackUniforms,
   trafficOptions,
@@ -204,12 +205,14 @@ export function weatherControls(apply) {
 
 // Inputs use the published metric frame. Direct GLB geometry is already
 // transformed to that frame during publishing. Surface snow is illustrative.
-export function finishMaterial(mat, kind, shade = null, glazing = false) {
+export function finishMaterial(mat, kind, shade = null) {
+  applyExteriorLight(mat);
+  const grain = ["wood", "paintedWood"].includes(mat.name);
   const paved = kind === "road" || kind === "apron" || kind === "forecourt";
   const original = mat.onBeforeCompile.bind(mat);
   const key = mat.customProgramCacheKey();
   mat.customProgramCacheKey = () =>
-    key + "-weather-" + kind + Boolean(shade) + glazing;
+    key + "-weather-" + kind + Boolean(shade) + grain;
   mat.onBeforeCompile = (s, renderer) => {
     original(s, renderer);
     s.uniforms.ovPack = pack;
@@ -287,17 +290,8 @@ export function finishMaterial(mat, kind, shade = null, glazing = false) {
       ${
         kind === "lot"
           ? `
-        // Timber, reveal shadows and approximate sky reflections on blue glazing.
-        vec3 c=diffuseColor.rgb;
         float u=ovPoint.x+ovPoint.z;
-        if(${glazing ? "true" : "false"} && c.b>c.g*1.18 && c.b>.11 && ovFace.x<.15){
-          vec3 eye=normalize(cameraPosition-ovPoint);
-          float angle=atan(eye.x,eye.z);
-          float crest=.12*driftAt(vec2(11.*angle,3.))+.025*driftAt(vec2(40.*angle,4.))-.08;
-          float sky=smoothstep(-.34,.19,-eye.y+crest);
-          diffuseColor.rgb=mix(vec3(.065,.093,.093),vec3(.157,.244,.324),sky);
-          diffuseColor.rgb+=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),4.)*.14;
-        }else if(c.r>c.g*1.16 && c.g>c.b*1.16 && ovFace.x<.4){
+        if(${grain ? "true" : "false"} && ovFace.x<.4){
           float grain=driftAt(vec2(u*1.53,ovPoint.y*53.));
           float board=driftAt(vec2(u*.68,floor(ovPoint.y/.182)));
           diffuseColor.rgb*=.89+.22*board+grainFade*.21*(grain-.5);

@@ -21,7 +21,7 @@ export async function lots(sites, models, camera, terrain, request) {
     if (!manifest) continue;
     if (manifest.apn !== s.apn || !ranges[manifest.object])
       throw Error("Model does not match the lot survey");
-    const [x, y] = s.center;
+    const [x, y] = s.aim || s.center;
     entries.push({
       s,
       dir,
@@ -85,7 +85,7 @@ export async function lots(sites, models, camera, terrain, request) {
           }
           mantles.get(obj)?.userData.update?.(amount, storm);
         }
-      } else if (!e.pending) {
+      } else if (!e.pending && e.failedLod !== lod) {
         e.pending = true;
         loader
           .loadAsync(e.dir + l.file)
@@ -94,18 +94,18 @@ export async function lots(sites, models, camera, terrain, request) {
             const shade = lod < 2 ? shelter(scene) : null;
             scene.traverse((o) => {
               if (o.isMesh) {
-                const kind = /roof/i.test(o.name)
+                const layer = o.userData.lotLayer || o.name;
+                const kind = /roof/i.test(layer)
                   ? "roof"
-                  : o.name === "Frontage"
+                  : layer === "Forecourt"
                     ? "forecourt"
-                    : /driveway/i.test(o.name)
+                    : /driveway/i.test(layer)
                       ? "apron"
                       : "lot";
                 o.material = finishMaterial(
                   o.material.clone(),
                   kind === "roof" && lod < 3 ? "covered" : kind,
                   shade,
-                  o.name === "Joinery",
                 );
                 o.castShadow = true;
                 o.receiveShadow = true;
@@ -120,9 +120,22 @@ export async function lots(sites, models, camera, terrain, request) {
             root.add(scene);
             e.loaded.set(lod, scene);
             e.pending = false;
+            e.failures = 0;
+            e.failedLod = null;
             request();
           })
           .catch((err) => {
+            // Keep the estimate or last good mesh. Limit retries for a missing file.
+            e.failures = (e.failures || 0) + 1;
+            if (e.failures <= 2) {
+              setTimeout(() => {
+                e.pending = false;
+                request();
+              }, 500 * e.failures);
+              return;
+            }
+            e.pending = false;
+            e.failedLod = lod;
             console.error(err);
             document.querySelector("#loading").hidden = false;
             document.querySelector("#loading").textContent =

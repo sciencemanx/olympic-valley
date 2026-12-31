@@ -659,7 +659,7 @@ export function build({ grade, lod }) {
   const teal = finish("paintedWood", 0x244642),
     frame = finish("wood", 0x855533);
   // Individual opaque panes sit behind the casing, sash and sill. The
-  // reflected sky tones are estimates from twilight photographs.
+  // pane tints are estimates from twilight photographs.
   function window(
     side,
     wall,
@@ -693,26 +693,6 @@ export function build({ grade, lod }) {
           x = edge + span / 2,
           y = paneH * (row + 0.5);
         part(x, y, span - 0.057, paneH - 0.063, 0.018, 0.103, glass);
-        if (close) {
-          part(
-            x,
-            y + paneH * 0.48 - 0.025,
-            span - 0.064,
-            0.043,
-            0.016,
-            0.115,
-            finish("glass", 0x263d42),
-          );
-          part(
-            x,
-            y - paneH * 0.48 + 0.05,
-            span - 0.066,
-            0.062,
-            0.012,
-            0.114,
-            finish("glass", 0x5b737b),
-          );
-        }
       }
       part(edge, h / 2, 0.058, h + 0.04, 0.072, 0.128, teal);
       edge += span;

@@ -20,7 +20,7 @@ export function build({ grade, lod }) {
     roof = layer("Hip roof", "roof"),
     face = layer("Shopfront", "paintedWood"),
     signs = layer("Store signs", "paint"),
-    yard = layer("Frontage", "concrete"),
+    yard = layer("Forecourt", "concrete"),
     stock = layer("Photographed fixtures", "matte");
   const materials = new Map(),
     cube = new T.BoxGeometry();
@@ -518,43 +518,7 @@ export function build({ grade, lod }) {
           if (lod === 0) box(face, bronze, jamb - 0.017, 404.555, 63.425, 0.009, 0.018, 2.494);
         }
         pane(choose([0x273636, 0x233337, 0x222e32]), x, 63.388, w, 2.199);
-        // Muted sky and wooded skyline in the upper, dark opaque glass.
-        // The colors suggest reflections without copying imagery or interiors.
-        if (lod === 0) {
-          const top = doors ? 64.239 : 64.539;
-          for (let j = 0; j < 2; j++) {
-            const row = (t) => 63.877 + j * 0.149 + 0.042 * Math.sin(1.76 * t) + 0.037 * Math.cos(5.91 * t);
-            const points = 17;
-            let low = row(x - w / 2);
-            const c = finish("glass", choose(j ? [0x505a60, 0x475962, 0x576069] : [0x3d4b50, 0x36454e, 0x394653]));
-            for (let k = 0; k < points; k++) {
-              const p = k / points,
-                q = (k + 1) / points;
-              const next = Math.min(top - 0.002, row(x + w * (q - 0.5)) + 0.07 * (rand() - 0.5));
-              const pt = (t, z) => [x + w * (t - 0.5), glassY - 0.004 - j * 0.004, z];
-              quad(face, c, pt(p, low), pt(q, next), pt(q, top), pt(p, top));
-              low = next;
-            }
-          }
-          for (const [z, h, c] of [
-            [63.672, 0.044, 0x405055],
-            [62.757, 0.097, 0x3f4743],
-            [62.483, 0.071, 0x303d3c],
-          ])
-            pane(c, x, z, w, h, 0.009);
-          if (!doors) {
-            const u = x - w / 2,
-              v = x + w / 2;
-            quad(
-              face,
-              finish("glass", 0x1a262a),
-              [u, 404.639, 64.325],
-              [v, 404.639, 64.395],
-              [v, 404.639, 64.54],
-              [u, 404.639, 64.54],
-            );
-          }
-        }
+        // The viewer reflects the sky on the panes. Keep the glass unprinted.
         if (doors) {
           box(face, frame, x, 404.615, 64.272, step, 0.087, 0.062);
           pane(0x303d45, x, 64.411, w, 0.19, 0.018);

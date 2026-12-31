@@ -42,6 +42,7 @@ vec3 finishRoof(vec3 base) {
 `;
 
 const wallFinish = /* glsl */ `
+float paneCoverage = 0.;
 varying vec4 vFacade;
 varying vec3 vEntry,vBay;
 
@@ -141,6 +142,7 @@ vec3 finishWall(vec3 paint, vec3 view) {
     glass *= 1. - .43 * smoothstep(size.y - .25, size.y, q.y);
     float bar = max(split * band(q.x, .026 + .042 * paired, px.x),
                     band(q.y - .32 * size.y, .021, px.y) * step(.55, seed));
+    paneCoverage=aperture*(1.-bar*detail)*visible;
     wall = mix(wall, mix(glass, trim * .64, bar * detail), aperture);
   }
   return mix(paint * .88, wall, visible) * shade;
@@ -148,7 +150,9 @@ vec3 finishWall(vec3 paint, vec3 view) {
 `;
 
 function material(wall) {
-  const mat = new T.MeshLambertMaterial({
+  const mat = new T.MeshStandardMaterial({
+    roughness: wall ? 0.76 : 0.81,
+    metalness: 0,
     side: T.DoubleSide,
     vertexColors: true,
   });
@@ -176,6 +180,11 @@ function material(wall) {
       shader.fragmentShader.replace(
         "#include <color_fragment>",
         "#include <color_fragment>\ndiffuseColor.rgb = " + fn + ";",
+      );
+    if (wall)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <roughnessmap_fragment>",
+        "#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12,paneCoverage);",
       );
   };
   return mat;

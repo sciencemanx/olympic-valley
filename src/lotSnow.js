@@ -51,23 +51,28 @@ function handrail(p, i, rails) {
 // trim from the height field so individual shingle lips don't cause spikes.
 function envelope(scene, lod) {
   const step = [0.15, 0.27, 0.47][lod];
-  // The fitted Painted Rock spine is rotated 1.7 degrees in the lot generator.
-  const a = scene.getObjectByName("Roof") ? (1.7 * Math.PI) / 180 : 0;
+  let a = 0;
+  scene.traverse((o) => {
+    if (Number.isFinite(o.userData.eaveAngle)) a = o.userData.eaveAngle;
+  });
   const sin = Math.sin(a),
     cos = Math.cos(a);
-  const roofs = [];
+  const roofs = [],
+    layerBase = new Map();
   const bounds = new T.Box3(),
     point = new T.Vector3();
   scene.traverse((o) => {
+    const layer = o.userData.lotLayer || o.name;
     if (
       !o.isMesh ||
-      !(/roof/i.test(o.name) || o.name === "Decks" || o.name === "Shopfront")
+      !(/roof/i.test(layer) || layer === "Decks" || layer === "Shopfront")
     )
       return;
     roofs.push(o);
     const g = o.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
     const { min, max } = g.boundingBox;
+    layerBase.set(layer, Math.min(layerBase.get(layer) ?? Infinity, min.y));
     for (const x of [min.x, max.x])
       for (const z of [min.z, max.z])
         bounds.expandByPoint(
@@ -84,8 +89,9 @@ function envelope(scene, lod) {
   const rails = [];
   for (const obj of roofs) {
     const p = obj.geometry.attributes.position,
-      deck = obj.name === "Decks",
-      shop = obj.name === "Shopfront";
+      layer = obj.userData.lotLayer || obj.name,
+      deck = layer === "Decks",
+      shop = layer === "Shopfront";
     for (let i = 0; i < p.count; i += 3) {
       const x = p.getX(i),
         z = p.getZ(i),
@@ -99,7 +105,7 @@ function envelope(scene, lod) {
       const det = ax * bz - az * bx;
       if (deck && lod === 0 && det < -0.03 && !ay && !by) handrail(p, i, rails);
       // Leave ground-level patios and the concrete entry slab to the terrain.
-      if ((shop || deck) && y < obj.geometry.boundingBox.min.y + 1.2) continue;
+      if ((shop || deck) && y < layerBase.get(layer) + 1.2) continue;
       if (Math.abs(det) < (deck ? 0.33 : shop ? 0.7 : 0.004)) continue;
       const u = (x * cos - z * sin - x0) / step,
         v = (x * sin + z * cos - z0) / step;

@@ -2,18 +2,8 @@
 // House axes pivot at the LiDAR spine. X runs east, Y north. Z is NAVD88 minus 1800.
 // Wall faces under eaves, window reveals, colors and hidden returns are photo estimates.
 import * as T from "three";
+import { lotMaterial } from "./materials.mjs";
 
-const wood = 0xb37848,
-  cedar = 0xa5693e,
-  shadow = 0x805335,
-  bark = 0x583b2e,
-  trim = 0x312929,
-  metal = 0x24272a,
-  sill = 0x604338,
-  roof = 0x4c4949,
-  edge = 0x312e31,
-  glass = 0x486471,
-  stone = 0x8d8174;
 const E = 1620.2,
   N = 1054.34,
   A = (1.7 * Math.PI) / 180,
@@ -31,7 +21,26 @@ export function build({ grade, lod }) {
   ];
   const close = lod === 0,
     detail = lod < 2;
-  const material = new Map();
+  // Keep the photograph-matched palette independent of the assumed finish.
+  // In particular, dark timber and the metal downpipe share a color.
+  const materials = new Map();
+  function finish(kind, color) {
+    const key = kind + ":" + color;
+    if (!materials.has(key)) materials.set(key, lotMaterial(kind, color));
+    return materials.get(key);
+  }
+  const wood = finish("wood", 0xb37848),
+    cedar = finish("wood", 0xa5693e),
+    shadow = finish("wood", 0x805335),
+    bark = finish("wood", 0x583b2e),
+    trim = finish("paintedWood", 0x312929),
+    hardware = finish("paintedMetal", 0x312929),
+    metal = finish("paintedMetal", 0x24272a),
+    sill = finish("wood", 0x604338),
+    roof = finish("roof", 0x4c4949),
+    edge = finish("paintedMetal", 0x312e31),
+    glass = finish("glass", 0x486471),
+    stone = finish("stone", 0x8d8174);
   const cube = new T.BoxGeometry(),
     column = new T.CylinderGeometry(1, 1, 1, close ? 12 : 6);
   let layer;
@@ -40,13 +49,8 @@ export function build({ grade, lod }) {
     layer.name = name;
     lot.add(layer);
   }
-  function add(g, c) {
-    if (!material.has(c))
-      material.set(
-        c,
-        new T.MeshStandardMaterial({ color: c, side: T.DoubleSide }),
-      );
-    const m = new T.Mesh(g, material.get(c));
+  function add(g, material) {
+    const m = new T.Mesh(g, material);
     layer.add(m);
     return m;
   }
@@ -153,7 +157,7 @@ export function build({ grade, lod }) {
             T.MathUtils.lerp(aEnd, bEnd, l / steps) - 0.04,
             z,
             0.014,
-            0x423f40,
+            finish("roof", 0x423f40),
           );
         }
       }
@@ -421,7 +425,7 @@ export function build({ grade, lod }) {
     }
   // The projecting stack is cedar cased with a ventilated gable cap.
   shell(12.03, 2.42, 12.98, 3.45, 80.03, 84.16, wood);
-  brick(11.96, 2.36, 13.05, 3.51, 84.11, 84.23, trim);
+  brick(11.96, 2.36, 13.05, 3.51, 84.11, 84.23, hardware);
   start("Roof cap");
   span(
     "x",
@@ -535,15 +539,9 @@ export function build({ grade, lod }) {
   asphalt.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
   asphalt.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   asphalt.computeVertexNormals();
-  layer.add(
-    new T.Mesh(
-      asphalt,
-      new T.MeshStandardMaterial({
-        vertexColors: true,
-        side: T.DoubleSide,
-      }),
-    ),
-  );
+  const paving = finish("asphalt", 0xffffff);
+  paving.vertexColors = true;
+  add(asphalt, paving);
 
   // Distinct stone walk between the court and entry steps.
   function ribbon(nodes, color, offset) {
@@ -576,7 +574,7 @@ export function build({ grade, lod }) {
       [1622.6, 1041, 1.39],
       [1625.86, 1045.96, 1.47],
     ],
-    0xb5aa94,
+    finish("stone", 0xb5aa94),
     0.073,
   );
   start("Frontage");
@@ -590,7 +588,7 @@ export function build({ grade, lod }) {
   if (detail) {
     const stoneTones = [
       0x9d846e, 0x917763, 0x806a59, 0xa58d78, 0x917361, 0x978472,
-    ];
+    ].map((color) => finish("stone", color));
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     function ledge(x, y, end, north = false) {
       for (let i = 0; i < (north ? 6 : 4); i++) {
@@ -618,7 +616,7 @@ export function build({ grade, lod }) {
       [4.08, -8.83, 7.31, -8.47],
     ]) {
       const z = y < -8.5 ? 76.68 : y < -8.2 ? 76.88 : 77.075;
-      brick(x, y, u, v, z - 0.12, z, 0x988a7b);
+      brick(x, y, u, v, z - 0.12, z, finish("stone", 0x988a7b));
       if (close) {
         for (let a = x; a < u - 0.03; a += 0.62)
           for (let b = y; b < v - 0.03; b += 0.42)
@@ -629,7 +627,10 @@ export function build({ grade, lod }) {
               Math.min(b + 0.409, v),
               z - 0.007,
               z + 0.012,
-              [0x9d8d7d, 0x978575, 0xa08e7b][Math.floor(random() * 3)],
+              finish(
+                "stone",
+                [0x9d8d7d, 0x978575, 0xa08e7b][Math.floor(random() * 3)],
+              ),
             );
       }
     }
@@ -655,8 +656,8 @@ export function build({ grade, lod }) {
   }
   if (lod === 3) return lot;
   start("Joinery");
-  const teal = 0x244642,
-    frame = 0x855533;
+  const teal = finish("paintedWood", 0x244642),
+    frame = finish("wood", 0x855533);
   // Individual opaque panes sit behind the casing, sash and sill. The
   // reflected sky tones are estimates from twilight photographs.
   function window(
@@ -700,7 +701,7 @@ export function build({ grade, lod }) {
             0.043,
             0.016,
             0.115,
-            0x263d42,
+            finish("glass", 0x263d42),
           );
           part(
             x,
@@ -709,7 +710,7 @@ export function build({ grade, lod }) {
             0.062,
             0.012,
             0.114,
-            0x5b737b,
+            finish("glass", 0x5b737b),
           );
         }
       }
@@ -727,9 +728,17 @@ export function build({ grade, lod }) {
         h + 0.24,
         0.145,
         0.084,
-        0xa47247,
+        finish("wood", 0xa47247),
       );
-    part(0, h + 0.111, width + 0.342, 0.145, 0.185, 0.108, 0xa97950);
+    part(
+      0,
+      h + 0.111,
+      width + 0.342,
+      0.145,
+      0.185,
+      0.108,
+      finish("wood", 0xa97950),
+    );
     part(
       0,
       door ? -0.034 : -0.088,
@@ -740,7 +749,7 @@ export function build({ grade, lod }) {
       door ? metal : sill,
     );
     if (close && door) {
-      part(0.067, 1.08, 0.042, 0.255, 0.078, 0.189, 0xb48c55);
+      part(0.067, 1.08, 0.042, 0.255, 0.078, 0.189, finish("metal", 0xb48c55));
       part(0, 0.082, width, 0.14, 0.064, 0.143, teal);
     }
   }
@@ -764,8 +773,16 @@ export function build({ grade, lod }) {
     for (const x of [4.71, 6.55])
       window("s", -3.75, x, 77.38, 0.37, 1.93, [1], 2);
     for (let i = -2; i <= 2; i++)
-      box(5.63 + i * 0.205, -3.978, 78.29, 0.192, 0.038, 2.26, 0x5d3826);
-    box(5.99, -4.03, 78.12, 0.039, 0.088, 0.35, 0xbf9165);
+      box(
+        5.63 + i * 0.205,
+        -3.978,
+        78.29,
+        0.192,
+        0.038,
+        2.26,
+        finish("wood", 0x5d3826),
+      );
+    box(5.99, -4.03, 78.12, 0.039, 0.088, 0.35, finish("metal", 0xbf9165));
     brick(4.3, -4.01, 6.96, -3.74, 79.51, 79.69, trim);
   }
   window("w", -7.12, 0.14, 80.29, 1.35, 2.05, [1, 1], 1, true);
@@ -787,12 +804,12 @@ export function build({ grade, lod }) {
   // and the doors onto the east deck.
   function lantern(x, y, z) {
     if (!close) return;
-    box(x, y, z, 0.16, 0.16, 0.24, 0xffd490);
+    box(x, y, z, 0.16, 0.16, 0.24, finish("matte", 0xffd490));
     box(x, y, z + 0.158, 0.22, 0.22, 0.078, metal);
     box(x, y, z - 0.15, 0.2, 0.2, 0.064, metal);
     for (const i of [-0.08, 0.08])
       for (const j of [-0.08, 0.08])
-        box(x + i, y + j, z, 0.021, 0.021, 0.24, trim);
+        box(x + i, y + j, z, 0.021, 0.021, 0.24, hardware);
   }
   lantern(4.21, -3.97, 79.16);
   lantern(7.03, -3.97, 79.16);
@@ -809,7 +826,15 @@ export function build({ grade, lod }) {
       box(-6.739, y, 79.42, 0.26, 3.28, 0.17, shadow);
       for (let i = -1; i <= 1; i++) {
         box(-6.751, y + i * 0.925, 78.96, 0.054, 0.815, 0.53, bark);
-        box(-6.785, y + i * 0.925, 78.96, 0.02, 0.75, 0.462, 0x6b7776);
+        box(
+          -6.785,
+          y + i * 0.925,
+          78.96,
+          0.02,
+          0.75,
+          0.462,
+          finish("glass", 0x6b7776),
+        );
       }
       if (close)
         for (let j = 0; j < 18; j++)
@@ -820,7 +845,7 @@ export function build({ grade, lod }) {
             0.045,
             0.151,
             1.83,
-            [0x8c562f, 0x88502c, 0x865133][j % 3],
+            finish("wood", [0x8c562f, 0x88502c, 0x865133][j % 3]),
           );
       for (const z of [76.87, 78.63, 79.28])
         box(-6.782, y, z, 0.081, 2.9, 0.091, cedar);
@@ -835,12 +860,12 @@ export function build({ grade, lod }) {
           y + sign * 1.33,
           78.59,
           0.103,
-          0xa46538,
+          finish("wood", 0xa46538),
         );
     }
   }
   for (const y of [-3.58, 2.87]) {
-    box(-6.784, y, 78.92, 0.153, 0.093, 0.53, trim);
+    box(-6.784, y, 78.92, 0.153, 0.093, 0.53, hardware);
     lantern(-6.903, y, 78.88);
   }
   start("Decks");
@@ -877,7 +902,7 @@ export function build({ grade, lod }) {
           v,
           t + 0.129 + j * 0.11,
           0.012,
-          metal,
+          finish("metal", 0x24272a),
         );
       for (let j = 1; j <= n; j++)
         upright((j - 0.5) / n, 0.025, 0.909, 0.104, metal);
@@ -934,9 +959,9 @@ export function build({ grade, lod }) {
       strip(-8.44, y, 81.03, -6.52, y, 82.57, 0.154, bark);
     box(-8.14, 5.05, 81.214, 0.18, 4.81, 0.217, trim);
     // Dark downpipe at the projecting end beside the deck.
-    post(13.407, 3.793, 77.03, 79.878, 0.062, trim);
-    strip(13.4, 3.8, 77.03, 13.05, 4.23, 76.56, 0.088, trim);
-    post(13.054, 4.23, 74.2, 76.58, 0.058, trim);
+    post(13.407, 3.793, 77.03, 79.878, 0.062, hardware);
+    strip(13.4, 3.8, 77.03, 13.05, 4.23, 76.56, 0.088, hardware);
+    post(13.054, 4.23, 74.2, 76.58, 0.058, hardware);
     box(13.054, 4.23, 74.19, 0.16, 0.13, 0.1, metal);
   }
   // East deck and its north return over the walkout level.
@@ -971,7 +996,7 @@ export function build({ grade, lod }) {
             [x + 0.71, y + 0.72],
             [x, y + 0.72],
           ].map(([a, b]) => [a, b, ground(a, b) + 0.055]),
-          0x937d68,
+          finish("stone", 0x937d68),
         );
       }
     for (let j = 0; j < 18; j++) {
@@ -983,7 +1008,7 @@ export function build({ grade, lod }) {
           [13.74, y + 0.51],
           [12.93, y + 0.51],
         ].map(([a, b]) => [a, b, ground(a, b) + 0.051]),
-        0x75695f,
+        finish("stone", 0x75695f),
       );
     }
   }
@@ -1079,7 +1104,7 @@ export function build({ grade, lod }) {
           0.443,
           0.105,
           0.263,
-          [0x978271, 0x817467, 0x8a7665][(i + j) % 3],
+          finish("stone", [0x978271, 0x817467, 0x8a7665][(i + j) % 3]),
         );
       }
     }

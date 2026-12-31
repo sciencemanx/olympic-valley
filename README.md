@@ -1,5 +1,26 @@
 # Olympic Valley · Placer County, California
 
+Explore the valley from the SR 89 junction to Winding Creek and Painted Rock Court. The full world uses real elevation, LiDAR, public parcel and road data, and a local Three.js viewer. The two detailed exteriors are built from reviewed surveys. Other buildings are estimates.
+
+[Add a building](docs/add-building.md) · [PBR materials and generator example](scripts/lots/README.md) · [Survey sources](docs/sources.md) · [Full valley setup](#start-or-rebuild)
+
+## Try the buildings first
+
+With Git, Node.js and npm installed, run these commands in a terminal. This preview needs no geographic downloads or Python setup.
+
+```sh
+git clone https://github.com/sciencemanx/olympic-valley.git
+cd olympic-valley
+npm ci
+npm run preview:models
+```
+
+Open the [model viewer](http://127.0.0.1:8879/). Choose Painted Rock or [7-Eleven](http://127.0.0.1:8879/?model=seven), drag to orbit and click a surface to inspect its finish. Compare the same view at four detail levels or move the sun. The standalone viewer uses simplified ground. The full valley includes the surrounding streets, terrain, trees and weather.
+
+Both viewers run on your own computer. The repository contains source, surveys, build recipes and checksums. Raw imagery, point clouds, generated models and local captures stay out of Git.
+
+## Explore the full valley
+
 [Open the local viewer](http://127.0.0.1:8878/) with the preview server running. Start with the [front of 155](http://127.0.0.1:8878/#painted-front), the [downhill deck](http://127.0.0.1:8878/#painted-deck), the [storefront](http://127.0.0.1:8878/#seven-front) or [homes along Winding Creek](http://127.0.0.1:8878/#homes). Select a parcel for the largest candidate footprint and choose **Frame building**. Where supported, [Frontage](http://127.0.0.1:8878/#frontage) faces the illustrated entrance and garage. The **Court** view shows the first authored house. **Landscape** is the default. Try the [north torch](http://127.0.0.1:8878/#entrance-torch), [tire tracks at 155](http://127.0.0.1:8878/?season=winter&snow=64&residual=16&refill=3&traffic=busy&timing=recent#painted-tracks), [SR 89 signals](http://127.0.0.1:8878/#entrance-signals) or [12 cm after plowing](http://127.0.0.1:8878/?season=winter&snow=64&residual=16&refill=12#painted). At 155 choose **Trees** to orbit through the [snowy canopy](http://127.0.0.1:8878/?season=winter&snow=64#painted-trees) and try **Snow on branches** in the weather panel. The [winter guide](docs/winter.md) explains the four baked states and the independent controls for the old storm, residue, new snow, traffic and the last tire marks. Under Valley entrance, **Torch** frames the commemorative display and **Flame** switches it off or on. The lit effect is illustrative. Switch to **Aerial** for dated source photography or **Relief** for contours. Each of the six stops has an **Evidence** panel. **Survey log** records the milestones of this build.
 
 | Key | Place | Current coverage | Next check |
@@ -15,7 +36,7 @@ Drag to orbit, right-drag or Shift-drag to pan, scroll to zoom and use WASD to m
 
 ## Start or rebuild
 
-The original machine has the local data and build. For an existing build, run just `npm run preview` if the server is stopped. For a fresh checkout use uv, Python 3.12 and Node with npm. This build used Node 26 and installed Chrome.
+Run from the cloned repository in a POSIX shell with uv, Python 3.12 and Node.js with npm. The scripts use `.venv/bin/python`. This build used macOS, Node 26 and Chrome. Allow several GB of free space. The first fetch and the first ground material build require internet access. For an existing build, run just `npm run preview` if the server is stopped.
 
 ```sh
 uv venv --python 3.12
@@ -59,4 +80,4 @@ Build stages are `terrain`, `map`, `cloud`, `canopy`, `samples`, `estimates`, `c
 
 ## Release checks
 
-Run `.venv/bin/python scripts/test_roofs.py` to check five synthetic roof cases. Run `node scripts/tests/understory.mjs` for the placement regression. See the [canopy and orbit review](reviews/forest.md), [winter, signal and performance review](reviews/winter.md), [exterior checks](reviews/exteriors.md), [landscape and roof review](reviews/landscape.md) and [first publication](reviews/publication.md) for the visual checks, corrections and limits. Run `.venv/bin/python scripts/verify.py` for the saved release hashes or add `--live` to check all 134 published files through the preview server. Output hashes describe this release on the recorded machine. Changes in platform, libraries, inputs or authored work may change them.
+Run `.venv/bin/python scripts/test_roofs.py` to check five synthetic roof cases. Run `node scripts/tests/understory.mjs` for the placement regression. See the [canopy and orbit review](reviews/forest.md), [winter, signal and performance review](reviews/winter.md), [exterior checks](reviews/exteriors.md), [landscape and roof review](reviews/landscape.md) and [first publication](reviews/publication.md) for the visual checks, corrections and limits. Run `.venv/bin/python scripts/verify.py` for the saved release hashes or add `--live` to check all recorded files through the preview server. Output hashes describe this release on the recorded machine. Changes in platform, libraries, inputs or authored work may change them.

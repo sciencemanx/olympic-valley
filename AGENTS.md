@@ -1,6 +1,6 @@
 # Working on Olympic Valley
 
-Use this local repository, data, queue and port 8878. Leave other projects, agents, ports and services untouched. Keep source, dated receipts, checksums, authored data, dossiers and reviews in focused local Git commits. Coordinate edits through the lead. Stage named files and use `git commit --only` when work overlaps. No remote publication.
+Use this local repository, data, queue and ports 8878 (world) and 8879 (standalone models). Leave other projects, agents, ports and services untouched. Keep source, dated receipts, checksums, authored data, dossiers and reviews in focused local Git commits. Coordinate edits through the lead. Stage named files and use `git commit --only` when work overlaps. Push only when explicitly requested. Keep private references and generated assets local. See the [building guide](docs/add-building.md) for registration and publishing steps.
 
 ## Research and build roles
 
